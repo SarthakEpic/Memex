@@ -214,7 +214,9 @@ async function syncRealImap(
     const lock = await client.getMailboxLock("INBOX")
     try {
       const cutoff = getInboxSyncCutoff(range)
-      const searchResult = await client.search(cutoff ? { since: cutoff } : {})
+      // Store stable mailbox UIDs rather than message sequence numbers. Sequence
+      // numbers shift when messages are expunged between syncs.
+      const searchResult = await client.search(cutoff ? { since: cutoff } : {}, { uid: true })
       const matchingIds = (Array.isArray(searchResult) ? searchResult : []).reverse()
 
       for (let index = 0; index < matchingIds.length; index++) {
@@ -234,7 +236,7 @@ async function syncRealImap(
           envelope: true,
           source: true,
           bodyStructure: true,
-        })
+        }, { uid: true })
         if (!message || !message.envelope) continue
 
         const from = message.envelope.from?.[0]

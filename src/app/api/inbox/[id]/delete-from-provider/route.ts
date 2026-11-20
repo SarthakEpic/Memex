@@ -65,15 +65,15 @@ export async function POST(
       try {
         const lock = await client.getMailboxLock("INBOX")
         try {
-          const searchResult = await client.search({ from: email.fromAddress, subject: email.subject })
-          const messageIds = Array.isArray(searchResult) ? searchResult : []
-          if (messageIds.length === 0) {
+          const uidMatch = email.providerMessageId?.match(/^imap:(\d+)$/)
+          const uid = uidMatch ? Number(uidMatch[1]) : NaN
+          if (!Number.isSafeInteger(uid) || uid <= 0) {
             return NextResponse.json({
               ok: false,
-              message: "Email was not found in the provider inbox. It may already be moved or deleted.",
-            })
+              message: "This email has no valid IMAP UID. Sync it again before deleting it from the provider.",
+            }, { status: 409 })
           }
-          for (const messageId of messageIds) await client.messageDelete(messageId)
+          await client.messageDelete(uid, { uid: true })
           await client.mailboxClose()
         } finally {
           lock.release()
