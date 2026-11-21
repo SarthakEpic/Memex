@@ -81,12 +81,27 @@ export async function processDailyDigestsForAllUsers(): Promise<{
       continue
     }
 
+    const account = await db.emailAccount.findFirst({
+      where: {
+        userId: profile.userId,
+        connected: true,
+        OR: [{ smtpPassword: { not: "" } }, { oauthRefreshToken: { not: "" } }],
+      },
+      orderBy: { updatedAt: "desc" },
+      select: { id: true },
+    })
+    if (!account) {
+      skipped++
+      continue
+    }
+
     await sendEmail({
       userId: profile.userId,
       toAddress: profile.email || profile.user.email,
       fromName: "Memex",
       subject: digest.subject,
       bodyMarkdown: digest.bodyMarkdown,
+      accountId: account.id,
       sourceType: "digest",
       isAiGenerated: true,
       requireVerification: false,
@@ -106,7 +121,7 @@ export async function runProductionScheduler(): Promise<{
   const [scheduledEmails, dailyDigests, inboxAnalysis, expiredAuthTokensDeleted] = await Promise.all([
     processDueScheduledEmailsForAllUsers(),
     processDailyDigestsForAllUsers(),
-    processInboxAnalysisQueue({ maxBatches: 1 }),
+    processInboxAnalysisQueue({ maxBatches: 6 }),
     deleteExpiredAuthTokens(),
   ])
 
