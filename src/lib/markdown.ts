@@ -2,6 +2,21 @@
 // Handles headings, bold, italic, inline code, code blocks, links,
 // blockquotes, lists, and our [^chunk_id] citation markers.
 
+function safeLinkHref(value: string): string | null {
+  const href = value.trim()
+  if (!href || /[\u0000-\u001f\u007f]/.test(href)) return null
+  try {
+    const url = new URL(href)
+    return ["https:", "http:", "mailto:"].includes(url.protocol) ? href : null
+  } catch {
+    return null
+  }
+}
+
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
+}
+
 export function markdownToHtml(md: string): string {
   const lines = md.split(/\r?\n/)
   const html: string[] = []
@@ -26,8 +41,9 @@ export function markdownToHtml(md: string): string {
       .replace(
         /\[([^\]]+)\]\(([^)]+)\)/g,
         (_match, label: string, href: string) => {
-          const safeHref = /^(https?:\/\/|mailto:)/i.test(href.trim()) ? href.trim() : "#"
-          return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-2">${label}</a>`
+          const safeHref = safeLinkHref(href)
+          if (!safeHref) return label
+          return `<a href="${escapeAttribute(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-2">${label}</a>`
         }
       )
   }
