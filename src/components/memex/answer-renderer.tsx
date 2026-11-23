@@ -208,12 +208,13 @@ function inlineView(inline: Inline[], onCite: (id: string) => void): React.React
           </code>
         )
       case "link":
+        if (!isSafeExternalHref(n.href)) return <span key={i}>{n.text}</span>
         return (
           <a
             key={i}
             href={n.href}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="text-primary underline underline-offset-2"
           >
             {n.text}
@@ -232,4 +233,13 @@ function inlineView(inline: Inline[], onCite: (id: string) => void): React.React
         )
     }
   })
+}
+
+function isSafeExternalHref(value: string): boolean {
+  if (!value || /[\u0000-\u001f\u007f]/.test(value)) return false
+  try {
+    return ["https:", "http:", "mailto:"].includes(new URL(value.trim()).protocol)
+  } catch {
+    return false
+  }
 }
