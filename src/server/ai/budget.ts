@@ -26,7 +26,7 @@ export type AIBudgetPermit = {
   reservedTokens: number
   retryAt?: Date
   reason?: "cooldown" | "request_minute" | "request_day" | "token_minute" | "token_day" | "background_day" | "user_day"
-  bucketKeys: string[]
+  bucketKeys: Array<{ key: string; resetAt: Date }>
 }
 
 type BucketSpec = {
@@ -142,7 +142,14 @@ export async function reserveAIBudget(input: {
   }
 
   logInfo("ai.budget_reserved", safeFields(input, { reservationId, estimatedTokens: input.estimatedTokens }))
-  return { admitted: true, reservationId, reservedTokens: input.estimatedTokens, bucketKeys: active.filter((spec) => spec.amount === input.estimatedTokens).map((spec) => spec.key) }
+  return {
+    admitted: true,
+    reservationId,
+    reservedTokens: input.estimatedTokens,
+    bucketKeys: active
+      .filter((spec) => spec.amount === input.estimatedTokens)
+      .map((spec) => ({ key: spec.key, resetAt: spec.resetAt })),
+  }
 }
 
 export async function reconcileAIBudget(input: {
@@ -163,8 +170,8 @@ export async function reconcileAIBudget(input: {
   const actual = input.actualTokens ?? input.permit.reservedTokens
   const delta = actual - input.permit.reservedTokens
   if (delta !== 0 && input.permit.bucketKeys.length > 0) {
-    await Promise.all(input.permit.bucketKeys.map((key) => db.rateLimitBucket.updateMany({
-      where: { key },
+    await Promise.all(input.permit.bucketKeys.map(({ key, resetAt }) => db.rateLimitBucket.updateMany({
+      where: { key, resetAt },
       data: { count: { increment: delta } },
     }))).catch((error) => {
       logWarn("ai.budget_reconcile_failed", {
