@@ -564,9 +564,11 @@ function EmailDetailPanel({ id }: { id: string }) {
               <div className="px-3 py-2 border-b border-border text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
                 Rendered HTML Preview
               </div>
-              <div
-                className="p-4 text-sm prose-sm max-w-none"
-                dangerouslySetInnerHTML={{ __html: e.bodyHtml }}
+              <iframe
+                title="Rendered email preview"
+                sandbox=""
+                srcDoc={e.bodyHtml}
+                className="w-full min-h-[360px] bg-white"
               />
             </CardContent>
           </Card>
