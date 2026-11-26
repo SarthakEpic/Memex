@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
+import { Prisma } from "@prisma/client"
 
 // GET /api/notes/search?q=text
 // Full-text search across note titles, content, and tags.
@@ -13,19 +14,28 @@ export async function GET(req: NextRequest) {
   if (!q) return NextResponse.json({ results: [] })
 
   const lower = q.toLowerCase()
-  const notes = await db.note.findMany({
-    where: {
-      userId: auth.user.id,
-      OR: [
-        { title: { contains: q } },
-        { content: { contains: q } },
-        { tags: { contains: q } },
-        { sourcePath: { contains: q } },
-      ],
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 20,
-  })
+  const likeQuery = `%${q.replace(/!/g, "!!").replace(/%/g, "!%").replace(/_/g, "!_")}%`
+  const notes = await db.$queryRaw<Array<{
+    id: string
+    title: string
+    content: string
+    sourcePath: string
+    project: string
+    tags: string
+    updatedAt: Date
+  }>>(Prisma.sql`
+    SELECT "id", "title", "content", "sourcePath", "project", "tags", "updatedAt"
+    FROM "Note"
+    WHERE "userId" = ${auth.user.id}
+      AND (
+        LOWER("title") LIKE LOWER(${likeQuery}) ESCAPE '!'
+        OR LOWER("content") LIKE LOWER(${likeQuery}) ESCAPE '!'
+        OR LOWER("tags") LIKE LOWER(${likeQuery}) ESCAPE '!'
+        OR LOWER("sourcePath") LIKE LOWER(${likeQuery}) ESCAPE '!'
+      )
+    ORDER BY "updatedAt" DESC
+    LIMIT 20
+  `)
 
   const results = notes.map((n) => {
     // Find the best snippet position in content
