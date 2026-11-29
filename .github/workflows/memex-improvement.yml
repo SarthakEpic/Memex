@@ -195,10 +195,10 @@ jobs:
         uses: actions/download-artifact@v6
         with:
           name: memex-proposal
-          path: proposal/
+          path: ${{ runner.temp }}/memex-proposal
 
       - name: Apply proposed patch
-        run: git apply --binary proposal/change.patch
+        run: git apply --binary "$RUNNER_TEMP/memex-proposal/change.patch"
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -241,10 +241,10 @@ jobs:
         uses: actions/download-artifact@v6
         with:
           name: memex-proposal
-          path: proposal/
+          path: ${{ runner.temp }}/memex-proposal
 
       - name: Apply validated patch
-        run: git apply --binary proposal/change.patch
+        run: git apply --binary "$RUNNER_TEMP/memex-proposal/change.patch"
 
       - name: Prepare a truthful commit title
         id: details
@@ -253,7 +253,7 @@ jobs:
           import os, re
           from pathlib import Path
 
-          text = Path("proposal/summary.txt").read_text(encoding="utf-8")
+          text = (Path(os.environ["RUNNER_TEMP"]) / "memex-proposal" / "summary.txt").read_text(encoding="utf-8")
           match = re.search(r"(?im)^COMMIT_TITLE:\s*(.+)$", text)
           title = match.group(1).strip() if match else ""
           title = re.sub(r"[\r\n\x00-\x1f]+", " ", title)
