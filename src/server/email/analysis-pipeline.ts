@@ -10,6 +10,7 @@ const METADATA_BATCH_SIZE = 8
 const CONTENT_BATCH_SIZE = 3
 const MAX_ATTEMPTS = 4
 const STALE_LOCK_MS = 5 * 60_000
+const MAX_BATCHES_PER_DRAIN = 6
 
 type InboxCandidate = {
   id: string
@@ -156,7 +157,7 @@ export async function enqueueInboxAnalysis(userId: string, emailIds: string[]): 
 /** Process at most one small model batch by default. Safe to call from a cron job or Next `after`. */
 export async function processInboxAnalysisQueue(options: { userId?: string; maxBatches?: number } = {}): Promise<InboxAnalysisRun> {
   const result: InboxAnalysisRun = { processed: 0, completed: 0, deferred: 0, skipped: 0 }
-  const maxBatches = Math.max(1, Math.min(options.maxBatches ?? 1, 2))
+  const maxBatches = Math.max(1, Math.min(options.maxBatches ?? 1, MAX_BATCHES_PER_DRAIN))
 
   await recoverStaleJobs()
 
