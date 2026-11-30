@@ -121,7 +121,7 @@ export async function runProductionScheduler(): Promise<{
   const [scheduledEmails, dailyDigests, inboxAnalysis, expiredAuthTokensDeleted] = await Promise.all([
     processDueScheduledEmailsForAllUsers(),
     processDailyDigestsForAllUsers(),
-    processInboxAnalysisQueue({ maxBatches: 1 }),
+    processInboxAnalysisQueue({ maxBatches: 6 }),
     deleteExpiredAuthTokens(),
   ])
 
