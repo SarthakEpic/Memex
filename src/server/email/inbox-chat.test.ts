@@ -10,6 +10,17 @@ describe("local inbox chat answers", () => {
     expect(query?.receivedAfter?.toISOString()).toBe("2026-07-29T11:50:00.000Z")
   })
 
+  it("recognizes singular time windows like last hour and past day", () => {
+    const now = new Date("2026-07-29T12:00:00.000Z")
+    const lastHour = parseInboxChatQuery("Did I get any email in the last hour?", now)
+    const pastDay = parseInboxChatQuery("Any mail from the past day?", now)
+
+    expect(lastHour?.timeDescription).toBe("in the last hour")
+    expect(lastHour?.receivedAfter?.toISOString()).toBe("2026-07-29T11:00:00.000Z")
+    expect(pastDay?.timeDescription).toBe("in the past day")
+    expect(pastDay?.receivedAfter?.toISOString()).toBe("2026-07-28T12:00:00.000Z")
+  })
+
   it("formats a direct local answer for matching mail", () => {
     const query = parseInboxChatQuery("Any important mail?", new Date("2026-07-29T12:00:00.000Z"))
     expect(query).not.toBeNull()
