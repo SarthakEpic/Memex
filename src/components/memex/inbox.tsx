@@ -673,6 +673,21 @@ function InboxDetailPanel({ id, onRemoved }: { id: string; onRemoved: () => void
     }
   }
 
+  const handleCategoryChange = async (newCategory: string) => {
+    try {
+      await apiRequest(`/api/inbox/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: newCategory }),
+      })
+      toast.success(`Category updated to ${newCategory}`)
+      qc.invalidateQueries({ queryKey: ["inbox"] })
+      qc.invalidateQueries({ queryKey: ["inbox-email", id] })
+    } catch (error) {
+      toast.error("Category could not be updated", { description: getErrorMessage(error) })
+    }
+  }
+
   return (
     <ScrollArea className="h-full thin-scroll">
       <div className="p-4 sm:p-6 space-y-4 max-w-3xl memex-fade-up">
@@ -680,13 +695,22 @@ function InboxDetailPanel({ id, onRemoved }: { id: string; onRemoved: () => void
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex items-center gap-2 mb-1 flex-wrap">
                 <div className={`rounded p-1 border ${cat.bg}`}>
                   <CatIcon className={`h-3.5 w-3.5 ${cat.color}`} />
                 </div>
-                <Badge variant="outline" className={`text-[10px] ${cat.bg} ${cat.color} border-0`}>
-                  {cat.label}
-                </Badge>
+                <Select value={e.category} onValueChange={handleCategoryChange}>
+                  <SelectTrigger className="h-6 w-[120px] text-[10px] px-2 py-0 border-border">
+                    <SelectValue placeholder="Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="urgent">Urgent</SelectItem>
+                    <SelectItem value="important">Important</SelectItem>
+                    <SelectItem value="normal">Normal</SelectItem>
+                    <SelectItem value="newsletter">Newsletter</SelectItem>
+                    <SelectItem value="spam">Spam</SelectItem>
+                  </SelectContent>
+                </Select>
                 {e.action === "reply_needed" && (
                   <Badge className="text-[10px] bg-red-600 hover:bg-red-600">
                     <Reply className="h-2.5 w-2.5 mr-0.5" />
