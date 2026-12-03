@@ -274,7 +274,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
-          git config user.name "SarthakEpic (AI-assisted)"
+          git config user.name "SarthakEpic"
           git config user.email "228204901+SarthakEpic@users.noreply.github.com"
           git add --all
           if git diff --cached --quiet; then
