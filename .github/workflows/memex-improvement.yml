@@ -237,7 +237,7 @@ jobs:
 
       - name: Sync review branch with main
         run: |
-          git fetch origin main
+          git fetch origin main:refs/remotes/origin/main
           git merge --ff-only origin/main
 
       - name: Download validated patch
