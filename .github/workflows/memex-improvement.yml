@@ -118,7 +118,7 @@ jobs:
 
             Make a code change only when you can explain a concrete user benefit that follows from the vision and verify that the issue exists in the current code. Prefer a meaningful bug fix or a small, valuable feature over cosmetic churn. Do not invent problems, duplicate existing functionality, add changes merely to create activity, or broaden the task beyond one coherent improvement. If nothing clearly worthwhile is supported by the vision and code, leave the worktree unchanged and explain why.
 
-            Do not read or print environment variables, credentials, .env files, or personal data. Do not access external websites or send repository content to any destination. Do not change VISION.md, .github/**, .gitignore, or generated Gemini CLI files. Do not commit, push, merge, or open a pull request; a separate workflow stage handles validation and review delivery.
+            Do not read or print environment variables, credentials, .env files, or personal data. Do not access external websites or send repository content to any destination. Do not change VISION.md, .github/**, .gitignore, or generated Gemini CLI files. Do not commit, push, merge, or open a pull request; the workflow validates and publishes the patch to a review branch.
 
             Do not install dependencies or run tests. A separate isolated job runs the repository's full CI after your patch is produced.
 
@@ -142,7 +142,7 @@ jobs:
           ).decode().split("\0")
           paths = [path for path in paths if path]
           if not paths:
-              print("Gemini left the worktree unchanged; no proposal will be opened.")
+              print("Gemini left the worktree unchanged; no branch will be published.")
               with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
                   out.write("changed=false\n")
               raise SystemExit(0)
@@ -229,14 +229,16 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      pull-requests: write
-      checks: write
     steps:
       - name: Check out main
         uses: actions/checkout@v7
         with:
-          ref: main
-          persist-credentials: false
+          ref: v2
+
+      - name: Sync review branch with main
+        run: |
+          git fetch origin main:refs/remotes/origin/main
+          git merge --ff-only origin/main
 
       - name: Download validated patch
         uses: actions/download-artifact@v6
@@ -266,40 +268,18 @@ jobs:
               out.write(f"title={title}\n")
           PY
 
-      - name: Open or update a draft pull request
-        id: cpr
-        uses: peter-evans/create-pull-request@v8.1.2
-        with:
-          token: ${{ github.token }}
-          base: main
-          branch: proposals/vision-guided-improvement
-          delete-branch: false
-          draft: true
-          sign-commits: true
-          commit-message: ${{ steps.details.outputs.title }}
-          title: ${{ steps.details.outputs.title }}
-          body: |
-            This automated proposal follows the product direction in VISION.md.
-            The patch passed the repository CI workflow in an isolated, read-only validation job.
-            Review the changes and checks before merging. This workflow does not merge pull requests.
-
-      - name: Report the validated CI result on the pull request
-        if: steps.cpr.outputs.pull-request-head-sha != ''
-        uses: actions/github-script@v7
+      - name: Push the validated change to a review branch
         env:
-          PROPOSAL_HEAD_SHA: ${{ steps.cpr.outputs.pull-request-head-sha }}
-        with:
-          script: |
-            await github.rest.checks.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              name: "Memex CI",
-              head_sha: process.env.PROPOSAL_HEAD_SHA,
-              status: "completed",
-              conclusion: "success",
-              details_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
-              output: {
-                title: "Memex CI passed",
-                summary: "The proposal passed npm run ci in the isolated validation job before publication."
-              }
-            })
+          TITLE: ${{ steps.details.outputs.title }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          git config user.name "SarthakEpic"
+          git config user.email "228204901+SarthakEpic@users.noreply.github.com"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "No changes remain after validation."
+            exit 1
+          fi
+          git commit -m "$TITLE"
+          git push origin HEAD:v2
