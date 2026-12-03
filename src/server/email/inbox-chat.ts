@@ -12,7 +12,7 @@ export type InboxChatEmail = {
   receivedAt: Date
 }
 
-const TIME_WINDOW_PATTERN = /\b(?:in|within|during|for)?\s*(?:the\s+)?(?:last|past)\s+(\d+)\s*(minutes?|mins?|hours?|hrs?|days?)\b/i
+const TIME_WINDOW_PATTERN = /\b(?:in|within|during|for)?\s*(?:the\s+)?(last|past)\s+(?:(\d+)\s*)?(minutes?|mins?|hours?|hrs?|days?)\b/i
 
 export function parseInboxChatQuery(message: string, now = new Date()): InboxChatQuery | null {
   const text = message.toLowerCase()
@@ -39,10 +39,12 @@ export function parseInboxChatQuery(message: string, now = new Date()): InboxCha
     }
   }
 
-  const amount = Number(timeMatch[1])
+  const qualifier = timeMatch[1].toLowerCase()
+  const amount = Number(timeMatch[2] ?? 1)
   if (!Number.isFinite(amount) || amount < 1) return null
 
-  const unit = timeMatch[2].toLowerCase()
+  const unit = timeMatch[3].toLowerCase()
+  const unitName = unit.startsWith("min") ? "minute" : unit.startsWith("h") ? "hour" : "day"
   const receivedAfter = new Date(now)
   if (unit.startsWith("min")) receivedAfter.setMinutes(receivedAfter.getMinutes() - amount)
   else if (unit.startsWith("h")) receivedAfter.setHours(receivedAfter.getHours() - amount)
@@ -52,7 +54,7 @@ export function parseInboxChatQuery(message: string, now = new Date()): InboxCha
     receivedAfter,
     categories,
     unread,
-    timeDescription: `in the last ${amount} ${unit}`,
+    timeDescription: `in the ${qualifier} ${amount === 1 ? unitName : `${amount} ${unitName}s`}`,
   }
 }
 
