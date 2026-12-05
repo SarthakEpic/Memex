@@ -31,12 +31,12 @@ export function isInboxReviewQuestion(message: string): boolean {
 }
 
 export function rankInboxCandidates(question: string, emails: InboxMetadata[], limit = 3): InboxMetadata[] {
-  const terms = question.toLowerCase().match(/[a-z0-9]{3,}/g)?.filter((term) => !STOP_WORDS.has(term)) ?? []
+  const terms = question.toLowerCase().match(/[a-z0-9@.]{3,}/g)?.filter((term) => !STOP_WORDS.has(term)) ?? []
   const now = Date.now()
 
   return emails
     .map((email) => {
-      const haystack = `${email.fromName} ${email.fromAddress} ${email.subject}`.toLowerCase()
+      const haystack = `${email.fromName} ${email.fromAddress} ${email.subject} ${email.summary}`.toLowerCase()
       const categoryScore = email.category === "urgent" ? 70 : email.category === "important" ? 50 : email.category === "newsletter" ? -35 : 0
       const termScore = terms.reduce((score, term) => score + (haystack.includes(term) ? 18 : 0), 0)
       const recencyHours = Math.max(0, (now - email.receivedAt.getTime()) / 3_600_000)
