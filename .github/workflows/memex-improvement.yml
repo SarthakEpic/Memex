@@ -230,10 +230,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Check out main
+      - name: Check out v2
         uses: actions/checkout@v7
         with:
           ref: v2
+          fetch-depth: 0
 
       - name: Sync review branch with main
         run: |
