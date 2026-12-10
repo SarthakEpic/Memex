@@ -9,11 +9,12 @@ describe("markdownToHtml", () => {
     expect(html).not.toContain("<img")
   })
 
-  it("blocks unsafe link protocols", () => {
+  it("blocks unsafe link protocols without leaving a dead link", () => {
     const html = markdownToHtml("[open](javascript:alert(1))")
 
-    expect(html).toContain('href="#"')
-    expect(html).not.toContain('href="javascript:')
+    expect(html).toContain("open")
+    expect(html).not.toContain("<a ")
+    expect(html).not.toContain("javascript:")
   })
 
   it("keeps safe web links isolated from the application window", () => {
