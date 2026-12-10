@@ -25,6 +25,7 @@ import {
   CornerDownLeft,
   BarChart3,
   Inbox,
+  CalendarClock,
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import { useQuery } from "@tanstack/react-query"
@@ -90,6 +91,7 @@ export function CommandPalette() {
     { id: "nav-timeline", label: "Timeline", hint: "Chronological view", icon: ScrollText, group: "navigation", action: () => navTo("timeline"), keywords: "history chronological" },
     { id: "nav-analytics", label: "Analytics", hint: "Citation insights", icon: BarChart3, group: "navigation", action: () => navTo("analytics"), keywords: "charts stats insights citations" },
     { id: "nav-inbox", label: "Smart Inbox", hint: "AI email management", icon: Inbox, group: "navigation", action: () => navTo("inbox"), keywords: "email inbox urgent important categorize" },
+    { id: "nav-follow-ups", label: "Follow-ups", hint: "Replies you owe", icon: CalendarClock, group: "navigation", action: () => navTo("follow-ups"), keywords: "follow up reminder reply commitment due" },
     { id: "nav-email", label: "Email", hint: "Outbox & digests", icon: Mail, group: "navigation", action: () => navTo("email"), keywords: "outbox smtp send" },
     { id: "nav-settings", label: "Settings", hint: "Profile & security", icon: Settings, group: "navigation", action: () => navTo("settings"), keywords: "profile smtp config security" },
   ]

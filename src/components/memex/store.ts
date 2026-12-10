@@ -34,6 +34,11 @@ interface MemexState {
   openSource: (chunkId: string) => void
   closeSource: () => void
 
+  // Inbox deep link
+  activeInboxEmailId: string | null
+  openInboxEmail: (id: string) => void
+  clearActiveInboxEmail: () => void
+
   // Email composer
   emailDraft: EmailDraft | null
   openEmailComposer: (draft?: Partial<EmailDraft>) => void
@@ -71,6 +76,10 @@ export const useMemex = create<MemexState>((set) => ({
   sourceChunkId: null,
   openSource: (chunkId) => set({ sourceChunkId: chunkId }),
   closeSource: () => set({ sourceChunkId: null }),
+
+  activeInboxEmailId: null,
+  openInboxEmail: (id) => set({ section: "inbox", activeInboxEmailId: id }),
+  clearActiveInboxEmail: () => set({ activeInboxEmailId: null }),
 
   emailDraft: null,
   openEmailComposer: (draft) =>

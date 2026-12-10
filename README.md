@@ -205,10 +205,21 @@ The API routes intentionally stay small: they parse input, call a service, and r
 - **AI Reply Generator** — type an instruction ("accept and suggest Tuesday") → AI drafts the reply
 - **Daily Email Briefing** — one-click AI summary of today's important emails
 - **Convert any email to a note** with one click
+- **Create a follow-up reminder** from any email
 - **Search** inbox by sender/subject/body
 - **Thread view** — group emails by conversation
 - **Star, archive, mark read/unread**
 - **Browser notifications** for urgent emails
+
+### ⏰ Follow-ups Section
+- **Commitment reminders** — track a reply or nudge you owe, with a due day and optional note
+- **Grouped by urgency** — overdue, due today, and upcoming, with counts in the sidebar badge
+- **One click to complete** or reopen, with a completed-on date kept for review
+- **Snooze** 1 day, 3 days, or a week without losing the reminder
+- **Dismiss and delete** stay separate, so hiding a reminder never destroys its history
+- **Created from an inbox email** — subject, recipient, and a link back to the message are prefilled
+- **Dashboard and notification surfacing** — due reminders appear under "Needs attention" and raise a browser notification once per day
+- Memex never sends a follow-up message on its own; the reminder is only a prompt
 
 ### 📤 Sent Section
 - Email activity from Memex (composed messages, chat answers, decision briefs, digests)
@@ -425,6 +436,16 @@ Go to the **Chat** section and type your question. The AI automatically detects 
 6. Use **Advanced IMAP/SMTP** only for a provider without OAuth support.
 
 See [email OAuth setup](docs/email-oauth-setup.md) for the application-owner configuration required before users can connect.
+
+### Tracking Follow-ups
+
+1. Open **Follow-ups** in the sidebar, or press `Cmd+K` / `Ctrl+K` and choose **Follow-ups**.
+2. Click **New follow-up**, describe what you owe ("Reply to Sam about the contract"), optionally add who it is for and a short note, then pick a reminder day. The default is three days out.
+3. From **Smart Inbox**, open a message and click the calendar icon in the header to create a reminder prefilled with its subject and sender.
+4. Reminders are grouped into **Overdue**, **Today**, and **Upcoming**. The sidebar badge counts the ones due now, and the dashboard lists them under **Needs attention**.
+5. Use the circle to mark a reminder done, or the row menu to snooze it, dismiss it, reopen it, or delete it. Completed reminders keep their completion date in the **Done** tab.
+
+Due reminders raise a browser notification at most once per day per reminder, and only if you have already allowed notifications for the site.
 
 ### Extracting Decisions
 
@@ -731,6 +752,12 @@ memex/
 - `DELETE /api/inbox/[id]` — Delete an email
 - `POST /api/inbox/refresh` — Sync through Gmail API, Microsoft Graph, or advanced IMAP
 - `GET /api/inbox/briefing` — Get AI daily briefing
+
+### Follow-ups
+- `GET /api/follow-ups` — List reminders (`?status=open|done|dismissed|all`) with a summary
+- `POST /api/follow-ups` — Create a reminder, optionally linked to an inbox email
+- `PATCH /api/follow-ups/[id]` — Complete, dismiss, reopen, snooze, or edit a reminder
+- `DELETE /api/follow-ups/[id]` — Delete a reminder
 
 ### Emails (Sent)
 - `GET /api/emails` — List sent emails

@@ -7,6 +7,7 @@ import {
   Bot,
   Brain,
   CheckCircle2,
+  CalendarClock,
   Clock3,
   Database,
   FilePlus2,
@@ -152,6 +153,16 @@ export function Dashboard() {
           actionLabel: "Review urgent",
         }
       : null,
+    counts.followUpsDue > 0
+      ? {
+          id: "follow-ups",
+          icon: CalendarClock,
+          title: `${counts.followUpsDue} follow-up${counts.followUpsDue === 1 ? "" : "s"} due`,
+          description: "Replies or nudges you planned for today or earlier.",
+          action: () => setSection("follow-ups"),
+          actionLabel: "Review",
+        }
+      : null,
   ].filter(Boolean) as Array<{
     id: string
     icon: React.ElementType
@@ -247,11 +258,12 @@ export function Dashboard() {
         <h2 id="workspace-metrics" className="text-sm font-semibold">
           At a glance
         </h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <MetricCard icon={FileText} label="Notes" value={counts.notes} onClick={() => setSection("notes")} />
           <MetricCard icon={Brain} label="Decisions" value={counts.decisions} onClick={() => setSection("decisions")} />
           <MetricCard icon={MessageSquare} label="Questions" value={counts.messages} onClick={() => setSection("chat")} />
           <MetricCard icon={Mail} label="Emails sent" value={counts.emailsDelivered} onClick={() => setSection("email")} />
+          <MetricCard icon={CalendarClock} label="Follow-ups due" value={counts.followUpsDue} onClick={() => setSection("follow-ups")} />
         </div>
       </section>
 

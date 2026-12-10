@@ -1,6 +1,6 @@
 "use client"
 
-import { useDeferredValue, useState } from "react"
+import { useDeferredValue, useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -53,11 +53,13 @@ import {
   Zap,
   FileText,
   Search,
+  CalendarClock,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useMemex } from "./store"
 import { useDevice } from "@/hooks/use-device"
 import { apiRequest, getErrorMessage } from "@/lib/client-api"
+import { FollowUpDialog } from "./follow-up-dialog"
 import { SectionError } from "./section-state"
 import type { InboxEmailData, EmailAccountData } from "./types"
 
@@ -100,6 +102,8 @@ type InboxResponse = {
 export function Inbox_() {
   const [tab, setTab] = useState<InboxTab>("all")
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const activeInboxEmailId = useMemex((state) => state.activeInboxEmailId)
+  const clearActiveInboxEmail = useMemex((state) => state.clearActiveInboxEmail)
   const { isMobile } = useDevice()
   const [syncing, setSyncing] = useState(false)
   const [syncMode, setSyncMode] = useState<InboxSyncMode>("period")
@@ -112,6 +116,12 @@ export function Inbox_() {
   const [threaded, setThreaded] = useState(false)
   const deferredSearch = useDeferredValue(search)
   const qc = useQueryClient()
+
+  useEffect(() => {
+    if (!activeInboxEmailId) return
+    setSelectedId(activeInboxEmailId)
+    clearActiveInboxEmail()
+  }, [activeInboxEmailId, clearActiveInboxEmail])
 
   const params = new URLSearchParams()
   if (tab === "urgent") params.set("category", "urgent")
@@ -593,6 +603,7 @@ function InboxDetailPanel({ id, onRemoved }: { id: string; onRemoved: () => void
   const qc = useQueryClient()
   const openEmail = useMemex((s) => s.openEmailComposer)
   const [replyOpen, setReplyOpen] = useState(false)
+  const [followUpOpen, setFollowUpOpen] = useState(false)
 
   const detailQuery = useQuery<{ email: InboxEmailData }>({
     queryKey: ["inbox-email", id],
@@ -749,6 +760,15 @@ function InboxDetailPanel({ id, onRemoved }: { id: string; onRemoved: () => void
                 size="sm"
                 variant="ghost"
                 className="h-7 px-2"
+                onClick={() => setFollowUpOpen(true)}
+                title="Create a follow-up reminder"
+              >
+                <CalendarClock className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2"
                 onClick={async () => {
                   try {
                     const d = await apiRequest<{ message?: string }>(
@@ -881,8 +901,24 @@ function InboxDetailPanel({ id, onRemoved }: { id: string; onRemoved: () => void
           </CardContent>
         </Card>
       </div>
+
+      <FollowUpDialog
+        open={followUpOpen}
+        onOpenChange={setFollowUpOpen}
+        seed={{
+          inboxEmailId: id,
+          subject: replySubject(e.subject),
+          toAddress: e.fromAddress,
+        }}
+      />
     </ScrollArea>
   )
+}
+
+function replySubject(subject: string) {
+  const trimmed = subject.trim()
+  if (!trimmed) return "Follow up on this email"
+  return /^re:/i.test(trimmed) ? trimmed : `Reply: ${trimmed}`
 }
 
 function ReplyGenerator({

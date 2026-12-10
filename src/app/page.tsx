@@ -11,6 +11,7 @@ import { Decisions } from "@/components/memex/decisions"
 import { Timeline } from "@/components/memex/timeline"
 import { Email } from "@/components/memex/email"
 import { Inbox_ } from "@/components/memex/inbox"
+import { FollowUps } from "@/components/memex/follow-ups"
 import { Settings } from "@/components/memex/settings"
 import { Analytics } from "@/components/memex/analytics"
 import { SourcePanel } from "@/components/memex/source-panel"
@@ -98,12 +99,42 @@ function AuthenticatedHome() {
     url.searchParams.delete("section")
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
   }, [setSection])
-  // Background scheduled check — runs every 5 minutes to deliver scheduled emails
-  // and check for urgent inbox emails
+  // Background scheduled check — runs every 5 minutes to deliver scheduled
+  // emails and surface follow-ups that reached their reminder day.
   useEffect(() => {
+    const notifiedKey = "memex-notified-follow-ups"
+
     const checkScheduled = async () => {
       try {
-        await fetch("/api/scheduled-check", { method: "POST" })
+        const response = await fetch("/api/scheduled-check", { method: "POST" })
+        if (!response.ok) return
+
+        const data = (await response.json()) as {
+          dueFollowUps?: Array<{
+            id: string
+            subject: string
+            dueAt: string
+            toAddress: string
+          }>
+        }
+        const due = data.dueFollowUps ?? []
+        if (due.length === 0) return
+        if (!("Notification" in window) || Notification.permission !== "granted") return
+
+        // Notify once per reminder per day so a due item stays visible without
+        // becoming noise every five minutes.
+        const today = new Date().toISOString().slice(0, 10)
+        const notified = new Set<string>(JSON.parse(localStorage.getItem(notifiedKey) || "[]"))
+        const next = due.find((followUp) => !notified.has(`${followUp.id}:${today}`))
+        if (!next) return
+
+        new Notification("Follow-up due", {
+          body: next.toAddress ? `${next.subject}\n${next.toAddress}` : next.subject,
+          icon: "/logo.svg",
+          tag: `follow-up-${next.id}`,
+        })
+        const updated = [`${next.id}:${today}`, ...notified].slice(0, 100)
+        localStorage.setItem(notifiedKey, JSON.stringify(updated))
       } catch {
         // silent fail — background task
       }
@@ -187,6 +218,11 @@ function AuthenticatedHome() {
           {section === "timeline" && (
             <div className="h-full overflow-hidden">
               <Timeline />
+            </div>
+          )}
+          {section === "follow-ups" && (
+            <div className="h-full overflow-hidden">
+              <FollowUps />
             </div>
           )}
           {section === "analytics" && (

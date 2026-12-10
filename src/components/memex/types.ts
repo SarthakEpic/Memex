@@ -8,6 +8,7 @@ export type Section =
   | "timeline"
   | "email"
   | "inbox"
+  | "follow-ups"
   | "analytics"
   | "settings"
 
@@ -163,6 +164,8 @@ export interface StatsData {
     unreadInbox: number
     urgentInbox: number
     emailAccounts: number
+    followUpsOpen: number
+    followUpsDue: number
     noteAnswers: number
   }
   corpus: {
@@ -284,6 +287,36 @@ export interface InboxEmailData {
   isArchived: boolean
   receivedAt: string
   createdAt: string
+}
+
+export interface FollowUpEmailLink {
+  id: string
+  subject: string
+  fromAddress: string
+  fromName: string
+  receivedAt: string
+}
+
+export interface FollowUpData {
+  id: string
+  inboxEmailId: string
+  toAddress: string
+  subject: string
+  note: string
+  dueAt: string
+  status: "open" | "done" | "dismissed"
+  completedAt: string | null
+  createdAt: string
+  updatedAt: string
+  email: FollowUpEmailLink | null
+}
+
+export interface FollowUpSummaryData {
+  open: number
+  due: number
+  overdue: number
+  today: number
+  upcoming: number
 }
 
 export interface EmailAccountData {

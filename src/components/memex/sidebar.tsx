@@ -16,6 +16,7 @@ import {
   Search,
   BarChart3,
   Inbox,
+  CalendarClock,
   Shield,
   Send,
   ChevronDown,
@@ -53,6 +54,7 @@ const TOP_NAV: { id: Section; label: string; icon: React.ElementType; desc: stri
 // Email sub-sections (under "Email" parent)
 const EMAIL_NAV: { id: Section; label: string; icon: React.ElementType; desc: string }[] = [
   { id: "inbox", label: "Smart Inbox", icon: Inbox, desc: "AI email management" },
+  { id: "follow-ups", label: "Follow-ups", icon: CalendarClock, desc: "Replies you owe" },
   { id: "email", label: "Sent", icon: Send, desc: "Sent emails & digests" },
 ]
 
@@ -208,6 +210,11 @@ export function Sidebar() {
                         {item.desc}
                       </div>
                     </div>
+                    {item.id === "follow-ups" && (stats?.counts.followUpsDue ?? 0) > 0 && (
+                      <Badge variant="secondary" className="ml-auto h-4 px-1 text-[9px]">
+                        {stats?.counts.followUpsDue}
+                      </Badge>
+                    )}
                   </button>
                 )
               })}
@@ -316,6 +323,7 @@ export function MobileNav() {
     { id: "decisions" as Section, icon: Brain, label: "Decisions" },
     { id: "timeline" as Section, icon: ScrollText, label: "Timeline" },
     { id: "analytics" as Section, icon: BarChart3, label: "Analytics" },
+    { id: "follow-ups" as Section, icon: CalendarClock, label: "Follow-ups" },
     { id: "email" as Section, icon: Send, label: "Sent" },
     { id: "settings" as Section, icon: Settings, label: "Settings" },
   ]
