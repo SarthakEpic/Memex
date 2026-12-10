@@ -4,6 +4,8 @@ import {
   chatMessageDraftUpdateSchema,
   emailRegenerateSchema,
   eraseWorkspaceSchema,
+  followUpCreateSchema,
+  followUpUpdateSchema,
   inboxUpdateSchema,
   noteBulkMutationSchema,
   noteUpdateSchema,
@@ -20,6 +22,23 @@ describe("mutation validation schemas", () => {
     expect(noteBulkMutationSchema.safeParse({ action: "delete", ids: ["a"] }).success).toBe(true)
     expect(noteBulkMutationSchema.safeParse({ action: "delete", ids: Array(101).fill("a") }).success).toBe(false)
     expect(inboxUpdateSchema.safeParse({ category: "malware" }).success).toBe(false)
+  })
+
+  it("validates follow-up reminders", () => {
+    expect(followUpCreateSchema.safeParse({}).success).toBe(true)
+    expect(
+      followUpCreateSchema.safeParse({ subject: "Reply to Sam", dueAt: "2026-12-13" }).success
+    ).toBe(true)
+    expect(followUpCreateSchema.safeParse({ note: "x".repeat(2_001) }).success).toBe(false)
+    expect(followUpCreateSchema.safeParse({ unexpected: true }).success).toBe(false)
+
+    expect(followUpUpdateSchema.safeParse({ status: "done" }).success).toBe(true)
+    expect(followUpUpdateSchema.safeParse({}).success).toBe(false)
+    expect(followUpUpdateSchema.safeParse({ status: "later" }).success).toBe(false)
+    expect(followUpUpdateSchema.safeParse({ dueAt: "2026-12-13", snoozeDays: 3 }).success).toBe(
+      false
+    )
+    expect(followUpUpdateSchema.safeParse({ snoozeDays: 0 }).success).toBe(false)
   })
 
   it("requires the exact workspace erase phrase", () => {

@@ -48,6 +48,7 @@ model User {
   emailAccounts           EmailAccount[]
   inboxEmails             InboxEmail[]
   emailAnalysisJobs       EmailAnalysisJob[]
+  followUps               FollowUp[]
   profile                 Profile?
 }
 
@@ -366,6 +367,30 @@ model EmailAnalysisJob {
   @@index([status, runAfter])
   @@index([userId, status])
   @@index([priority, runAfter])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Follow-ups — commitments that need a reply or a nudge
+// ─────────────────────────────────────────────────────────────────────────────
+
+model FollowUp {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Optional link to the inbox message this follow-up belongs to. Kept as a
+  // plain id so the reminder survives if the message is removed from Memex.
+  inboxEmailId String    @default("")
+  toAddress    String    @default("")
+  subject      String
+  note         String    @default("")
+  dueAt        DateTime
+  status       String    @default("open") // open | done | dismissed
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, dueAt])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

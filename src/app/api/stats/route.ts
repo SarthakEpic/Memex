@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { corpusStats } from "@/lib/retrieval"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
+import { isFollowUpDue } from "@/server/follow-ups/follow-ups"
 import { serverError } from "@/server/observability/api-error"
 
 // GET /api/stats — dashboard + retrieval-health metrics
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
       unreadInbox,
       urgentInbox,
       emailAccounts,
+      openFollowUps,
       assistantMessages,
     ] = await Promise.all([
       db.note.count({ where: { userId: auth.user.id } }),
@@ -59,6 +61,10 @@ export async function GET(req: Request) {
         where: { userId: auth.user.id, isArchived: false, category: "urgent" },
       }),
       db.emailAccount.count({ where: { userId: auth.user.id, connected: true } }),
+      db.followUp.findMany({
+        where: { userId: auth.user.id, status: "open" },
+        select: { dueAt: true },
+      }),
       db.chatMessage.findMany({
         where: { role: "assistant", userId: auth.user.id },
         select: { content: true, citations: true },
@@ -116,6 +122,8 @@ export async function GET(req: Request) {
         unreadInbox,
         urgentInbox,
         emailAccounts,
+        followUpsOpen: openFollowUps.length,
+        followUpsDue: openFollowUps.filter((followUp) => isFollowUpDue(followUp.dueAt)).length,
         noteAnswers: noteAnswers.length,
       },
       corpus,

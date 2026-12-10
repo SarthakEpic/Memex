@@ -264,6 +264,23 @@ CREATE TABLE IF NOT EXISTS "EmailAnalysisJob" (
   CONSTRAINT "EmailAnalysisJob_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS "FollowUp" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  "inboxEmailId" TEXT NOT NULL DEFAULT '',
+  "toAddress" TEXT NOT NULL DEFAULT '',
+  "subject" TEXT NOT NULL,
+  "note" TEXT NOT NULL DEFAULT '',
+  "dueAt" DATETIME NOT NULL,
+  "status" TEXT NOT NULL DEFAULT 'open',
+  "completedAt" DATETIME,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" DATETIME NOT NULL,
+  CONSTRAINT "FollowUp_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "FollowUp_userId_status_idx" ON "FollowUp"("userId", "status");
+CREATE INDEX IF NOT EXISTS "FollowUp_userId_dueAt_idx" ON "FollowUp"("userId", "dueAt");
+
 CREATE TABLE IF NOT EXISTS "Profile" (
   "id" TEXT NOT NULL PRIMARY KEY,
   "userId" TEXT NOT NULL DEFAULT 'local-user',

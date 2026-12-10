@@ -54,6 +54,33 @@ export const inboxReplySchema = z
   })
   .strict()
 
+export const followUpCreateSchema = z
+  .object({
+    subject: z.string().trim().max(200).optional().default(""),
+    toAddress: z.string().trim().max(320).optional().default(""),
+    note: z.string().trim().max(2_000).optional().default(""),
+    dueAt: z.string().trim().min(1).max(64).optional(),
+    inboxEmailId: idSchema.optional(),
+  })
+  .strict()
+
+export const followUpUpdateSchema = z
+  .object({
+    status: z.enum(["open", "done", "dismissed"]).optional(),
+    dueAt: z.string().trim().min(1).max(64).optional(),
+    snoozeDays: z.number().int().min(1).max(30).optional(),
+    subject: z.string().trim().min(1).max(200).optional(),
+    toAddress: z.string().trim().max(320).optional(),
+    note: z.string().trim().max(2_000).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one follow-up field is required",
+  })
+  .refine((value) => !(value.dueAt && value.snoozeDays), {
+    message: "Set a due date or snooze the reminder, not both",
+  })
+
 export const eraseWorkspaceSchema = z
   .object({
     confirm: z.literal("ERASE ALL DATA"),
