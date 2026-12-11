@@ -23,4 +23,18 @@ describe("markdownToHtml", () => {
     expect(html).toContain('href="https://example.com/path"')
     expect(html).toContain('rel="noopener noreferrer"')
   })
+
+  it("escapes query ampersands exactly once", () => {
+    const html = markdownToHtml("[search](https://example.com/find?a=1&b=2)")
+
+    expect(html).toContain('href="https://example.com/find?a=1&amp;b=2"')
+    expect(html).not.toContain("&amp;amp;")
+  })
+
+  it("keeps link labels escaped and attribute quotes contained", () => {
+    const html = markdownToHtml('[A & B](https://example.com/"onmouseover="alert(1))')
+
+    expect(html).toContain(">A &amp; B</a>")
+    expect(html).not.toContain('onmouseover="alert(1)"')
+  })
 })

@@ -13,8 +13,10 @@ function safeLinkHref(value: string): string | null {
   }
 }
 
+// Hrefs arrive already HTML-escaped by the inline pass; only quotes can still
+// break out of the attribute.
 function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
+  return value.replace(/"/g, "&quot;").replace(/'/g, "&#39;")
 }
 
 export function markdownToHtml(md: string): string {
