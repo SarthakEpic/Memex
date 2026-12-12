@@ -15,3 +15,24 @@ export function slugify(value: string): string {
 
   return slug || "untitled"
 }
+
+// Email subjects repeat often ("Re: Weekly sync", "(no subject)"), so the plain
+// subject path is only used when it is free or already holds this email's
+// content. Otherwise the note gets an id suffix and cannot overwrite another
+// message's note, chunks, and decisions.
+export function emailNoteBasePath(subject: string): string {
+  return `/notes/email/${slugify(subject)}.md`
+}
+
+export function emailNoteSourcePath(
+  subject: string,
+  emailId: string,
+  existingBaseHash: string | null,
+  contentHash: string
+): string {
+  const base = emailNoteBasePath(subject)
+  if (!existingBaseHash || existingBaseHash === contentHash) return base
+
+  const suffix = emailId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(-10) || "message"
+  return `/notes/email/${slugify(subject)}-${suffix}.md`
+}
