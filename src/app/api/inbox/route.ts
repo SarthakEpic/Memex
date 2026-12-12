@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
+import { threadKeyForEmail } from "@/server/email/threads"
 
 // GET /api/inbox?category=X&unread=true&q=search&threaded=true
 // List inbox emails with optional filters.
@@ -53,7 +54,7 @@ export async function GET(req: NextRequest) {
     // Group by threadId
     const threads = new Map<string, typeof mapped>()
     for (const email of mapped) {
-      const tid = email.threadId || email.subject.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40)
+      const tid = threadKeyForEmail(email)
       if (!threads.has(tid)) threads.set(tid, [])
       threads.get(tid)!.push(email)
     }
