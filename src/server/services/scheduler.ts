@@ -103,7 +103,9 @@ export async function processDailyDigestsForAllUsers(): Promise<{
       bodyMarkdown: digest.bodyMarkdown,
       accountId: account.id,
       sourceType: "digest",
-      isAiGenerated: true,
+      // The digest is a deterministic summary of the user's own recent
+      // activity that they opted into, so deliver it at the chosen hour like
+      // the manual digest instead of parking it as an unapproved AI draft.
       requireVerification: false,
     })
     created++
