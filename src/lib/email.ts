@@ -288,6 +288,76 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   return await createEmail(input)
 }
 
+export type ResendDecision = "restore" | "send" | "reject"
+
+// A cancelled email was never delivered, so it can be retried. An AI draft that
+// was cancelled before approval must go back to review instead of being sent
+// directly, so retrying never skips human confirmation.
+export function resendDecision(email: { status: string; verified: boolean }): ResendDecision {
+  if (email.status === "cancelled") return email.verified ? "send" : "restore"
+  if (email.status === "failed" || email.status === "saved") return "send"
+  return "reject"
+}
+
+export type ResendOutcome =
+  | { kind: "sent"; result: SendEmailResult }
+  | { kind: "restored"; id: string }
+  | { kind: "not_found"; id: string }
+  | { kind: "ineligible"; id: string; status: string; error: string }
+
+export async function resendEmail(emailId: string, userId: string): Promise<ResendOutcome> {
+  const email = await db.email.findFirst({
+    where: { id: emailId, userId },
+    select: { id: true, status: true, verified: true },
+  })
+  if (!email) return { kind: "not_found", id: emailId }
+
+  const decision = resendDecision(email)
+  if (decision === "reject") {
+    return {
+      kind: "ineligible",
+      id: emailId,
+      status: email.status,
+      error: "Only failed, locally saved, or cancelled emails can be retried.",
+    }
+  }
+
+  if (decision === "restore") {
+    // Keep scheduledFor: after approval the draft should still honour the
+    // delivery time the user originally chose.
+    const restored = await db.email.updateMany({
+      where: { id: emailId, userId, status: "cancelled", verified: false },
+      data: { status: "pending_verification", errorMessage: "" },
+    })
+    return restored.count === 1
+      ? { kind: "restored", id: emailId }
+      : {
+          kind: "ineligible",
+          id: emailId,
+          status: email.status,
+          error: "This email changed while it was being restored. Reload and try again.",
+        }
+  }
+
+  if (email.status === "cancelled") {
+    // "Resend" means send now, so a cancelled schedule no longer applies.
+    const requeued = await db.email.updateMany({
+      where: { id: emailId, userId, status: "cancelled", verified: true },
+      data: { status: "queued", scheduledFor: null, errorMessage: "" },
+    })
+    if (requeued.count !== 1) {
+      return {
+        kind: "ineligible",
+        id: emailId,
+        status: email.status,
+        error: "This email changed while it was being retried. Reload and try again.",
+      }
+    }
+  }
+
+  return { kind: "sent", result: await executeSend(emailId, userId) }
+}
+
 // Process scheduled emails that are due
 export async function processScheduledEmails(userId: string): Promise<number> {
   const now = new Date()
