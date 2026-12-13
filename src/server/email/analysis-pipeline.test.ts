@@ -17,6 +17,34 @@ describe("email intelligence pipeline", () => {
     })
   })
 
+  it("classifies a newsletter from a named no-reply sender locally", () => {
+    expect(classifyInboxEmailLocally({
+      fromAddress: "no-reply@dailybrew.example",
+      fromName: "Daily Brew",
+      subject: "Weekly roundup: five stories",
+      isRead: false,
+      isStarred: false,
+    })).toMatchObject({
+      category: "newsletter",
+      action: "archive",
+      final: true,
+    })
+  })
+
+  it("recognizes dotted automated addresses behind a display name", () => {
+    expect(classifyInboxEmailLocally({
+      fromAddress: "no.reply@github.example",
+      fromName: "GitHub",
+      subject: "Monthly roundup",
+      isRead: true,
+      isStarred: false,
+    })).toMatchObject({
+      category: "newsletter",
+      action: "archive",
+      final: true,
+    })
+  })
+
   it("prioritizes unread urgent subject matches before unrelated newsletter metadata", () => {
     const now = new Date()
     const candidates = rankInboxCandidates("check my urgent emails", [

@@ -41,7 +41,10 @@ export type InboxAnalysisRun = {
 const URGENT_SUBJECT_PATTERN = /\b(urgent|asap|action required|deadline|due (?:today|tomorrow)|overdue|payment (?:due|failed)|invoice|security alert|verify (?:your )?account|password|suspicious|meeting (?:today|tomorrow)|interview)\b/i
 const NEWSLETTER_SUBJECT_PATTERN = /\b(newsletter|digest|weekly|monthly|roundup|unsubscribe|offers?|sale|promotion|marketing)\b/i
 const RECEIPT_SUBJECT_PATTERN = /\b(receipt|order (?:confirmation|shipped)|invoice paid|payment (?:received|successful)|otp|one[- ]time passcode|verification code)\b/i
-const AUTOMATED_SENDER_PATTERN = /(?:^|[-_.])(no-?reply|donotreply|notifications?|mailer-daemon|updates?)(?:[-_.]|@|$)/i
+// Senders are stored as "Name address", and automated local parts use dots as
+// well as hyphens, so match after any name or separator.
+const AUTOMATED_SENDER_PATTERN =
+  /(?:^|[\s\-_.<])(no[-_.]?reply|do[-_.]?not[-_.]?reply|notifications?|mailer[-_.]?daemon|updates?)(?:[-_.]|@|>|$)/i
 
 /**
  * Score only sender/subject/flags. The body is intentionally not needed here:
