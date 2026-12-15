@@ -24,9 +24,9 @@ import { ingestNote } from "./ingestion"
 
 const existingNote = {
   id: "existing-note",
-  title: "古いメモ",
+  title: "Q1 Q2 plan",
   contentHash: "old-hash",
-  sourcePath: "/notes/untitled.md",
+  sourcePath: "/notes/q1-q2-plan.md",
   chunkCount: 2,
 }
 
@@ -43,25 +43,40 @@ describe("note ingestion path collisions", () => {
 
     const result = await ingestNote({
       userId: "user-1",
-      title: "नोट्स",
-      content: "# नोट्स\n\nनई सामग्री",
+      title: "Q1-Q2 plan",
+      content: "# Q1-Q2 plan\n\nUpdated plan",
       extractDecisions: false,
     })
 
     const path = mocks.upsert.mock.calls[0][0].where.userId_sourcePath.sourcePath
-    expect(path).toMatch(/^\/notes\/untitled-[0-9a-f]{10}\.md$/)
+    expect(path).toMatch(/^\/notes\/q1-q2-plan-[0-9a-f]{10}\.md$/)
     expect(path).not.toBe(existingNote.sourcePath)
     expect(result.sourcePath).toBe(path)
     expect(mocks.deleteChunks).not.toHaveBeenCalled()
     expect(mocks.deleteDecisions).not.toHaveBeenCalled()
   })
 
+  it("keeps a non-Latin title out of the shared untitled path", async () => {
+    mocks.findUnique.mockResolvedValueOnce(null)
+    mocks.upsert.mockImplementation(async ({ create }) => ({ id: "new-note", ...create }))
+
+    const result = await ingestNote({
+      userId: "user-1",
+      title: "बैठक का समय",
+      content: "# बैठक का समय\n\nसोमवार को मिलते हैं",
+      extractDecisions: false,
+    })
+
+    expect(result.sourcePath).toBe("/notes/बैठक-का-समय.md")
+    expect(mocks.deleteChunks).not.toHaveBeenCalled()
+  })
+
   it("finds its own note again when the same content is ingested twice", async () => {
-    const content = "# नोट्स\n\nनई सामग्री"
+    const content = "# Q1-Q2 plan\n\nUpdated plan"
     const hash = await contentHash(content)
     const created = {
       id: "new-note",
-      title: "नोट्स",
+      title: "Q1-Q2 plan",
       contentHash: hash,
       sourcePath: "",
       chunkCount: 1,
@@ -74,7 +89,7 @@ describe("note ingestion path collisions", () => {
 
     const first = await ingestNote({
       userId: "user-1",
-      title: "नोट्स",
+      title: "Q1-Q2 plan",
       content,
       extractDecisions: false,
     })
@@ -85,7 +100,7 @@ describe("note ingestion path collisions", () => {
 
     const second = await ingestNote({
       userId: "user-1",
-      title: "नोट्स",
+      title: "Q1-Q2 plan",
       content,
       extractDecisions: false,
     })

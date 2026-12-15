@@ -4,11 +4,10 @@ export function extractTitle(markdown: string): string {
   return markdown.trim().split("\n")[0]?.slice(0, 60) || "Untitled"
 }
 
-// A title slug is not unique: "Q1/Q2 plan" and "Q1 Q2 plan" share one, and
-// titles without ASCII letters all slugify to "untitled". When a different
-// note already owns the path, append the content hash so new content gets its
-// own note instead of replacing the existing one. Re-ingesting the same
-// content resolves to the same path.
+// A title slug is not unique: "Q1 Q2 plan" and "Q1-Q2 plan" share one. When a
+// different note already owns the path, append the content hash so new content
+// gets its own note instead of replacing the existing one. Re-ingesting the
+// same content resolves to the same path.
 export function uniqueNoteSourcePath(basePath: string, contentHash: string): string {
   const suffix = contentHash.replace(/[^a-z0-9]/g, "").slice(0, 10) || "note"
   const stem = basePath.endsWith(".md") ? basePath.slice(0, -3) : basePath
@@ -18,13 +17,15 @@ export function uniqueNoteSourcePath(basePath: string, contentHash: string): str
 export function slugify(value: string): string {
   const slug = value
     .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
+    // Letters, digits, and combining marks from any script stay in the slug.
+    // Filtering down to a-z0-9 folds every non-Latin title into the same
+    // "untitled" path, so a later note overwrites the earlier one.
+    .replace(/[^\p{L}\p{N}\p{M}\s-]/gu, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 60)
 
-  return slug || "untitled"
+  return [...slug].slice(0, 60).join("") || "untitled"
 }
 
 // Email subjects repeat often ("Re: Weekly sync", "(no subject)"), so the plain

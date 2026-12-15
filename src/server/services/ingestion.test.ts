@@ -18,8 +18,14 @@ describe("ingestion helpers", () => {
     )
   })
 
-  it("creates stable URL-safe slugs", () => {
+  it("creates stable slugs from titles", () => {
     expect(slugify("Memex: Citation-First RAG!")).toBe("memex-citation-first-rag")
+  })
+
+  it("keeps letters from non-Latin titles so notes do not share a path", () => {
+    expect(slugify("बैठक का समय")).toBe("बैठक-का-समय")
+    expect(slugify("नोट्स")).not.toBe(slugify("बैठक"))
+    expect(slugify("Café plan")).toBe("café-plan")
   })
 
   it("never returns an empty slug", () => {
