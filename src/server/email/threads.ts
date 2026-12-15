@@ -5,11 +5,16 @@
 const REPLY_PREFIX = /^\s*(?:(?:re|fw|fwd)\s*(?:\[\d+\])?\s*:\s*)+/i
 
 export function threadKeyFromSubject(subject: string): string {
-  return subject
+  const key = subject
+    .normalize("NFC")
     .replace(REPLY_PREFIX, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, "")
-    .slice(0, 40)
+    // Keep letters, digits and combining marks from every script. Limiting the
+    // key to ASCII turned non-Latin subjects into an empty key, which grouped
+    // every such message under the shared "untitled" thread.
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, "")
+  // Slice by code point so a key never ends on half of a surrogate pair.
+  return Array.from(key).slice(0, 40).join("")
 }
 
 export function threadKeyForEmail(email: {

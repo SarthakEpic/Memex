@@ -16,6 +16,14 @@ describe("subject thread keys", () => {
       threadKeyFromSubject("Invoice for December")
     )
   })
+
+  it("keeps non-Latin subjects in their own threads", () => {
+    expect(threadKeyFromSubject("परियोजना अपडेट")).toBe("परियोजना अपडेट".replace(/\s/g, ""))
+    expect(threadKeyFromSubject("Re: परियोजना अपडेट")).toBe(threadKeyFromSubject("परियोजना अपडेट"))
+    expect(threadKeyFromSubject("परियोजना अपडेट")).not.toBe(threadKeyFromSubject("बैठक नोट्स"))
+    expect(threadKeyFromSubject("Проект")).toBe("проект")
+    expect(threadKeyFromSubject("Проект")).not.toBe(threadKeyFromSubject("Счёт"))
+  })
 })
 
 describe("thread keys for stored inbox rows", () => {
@@ -29,6 +37,13 @@ describe("thread keys for stored inbox rows", () => {
     expect(threadKeyForEmail({ threadId: "", subject: "Re: Project update" })).toBe(
       "projectupdate"
     )
+  })
+
+  it("gives non-Latin IMAP subjects separate keys instead of one fallback", () => {
+    const hindi = threadKeyForEmail({ threadId: "", subject: "बैठक नोट्स" })
+
+    expect(hindi).not.toBe("untitled")
+    expect(hindi).not.toBe(threadKeyForEmail({ threadId: "", subject: "परियोजना अपडेट" }))
   })
 
   it("normalizes older IMAP rows that stored the raw subject", () => {
