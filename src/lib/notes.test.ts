@@ -1,9 +1,59 @@
 import { describe, expect, it } from "vitest"
-import { bm25Score, chunkMarkdown, termFreq, tokenize, type IndexedChunk } from "./notes"
+import {
+  bm25Score,
+  chunkMarkdown,
+  resolveTermFreq,
+  termFreq,
+  tokenize,
+  type IndexedChunk,
+} from "./notes"
 
 describe("notes retrieval primitives", () => {
   it("tokenizes text into stable lowercase terms", () => {
     expect(tokenize("Postgres, Redis & RAG!")).toEqual(["postgres", "redis", "rag"])
+  })
+
+  it("keeps terms from non-Latin scripts and accented words", () => {
+    expect(tokenize("परियोजना अपडेट 2026")).toEqual(["परियोजना", "अपडेट", "2026"])
+    expect(tokenize("Проект готов!")).toEqual(["проект", "готов"])
+    expect(tokenize("Café résumé")).toEqual(["café", "résumé"])
+  })
+
+  it("rebuilds an empty stored term map from the chunk text", () => {
+    expect(resolveTermFreq({}, "बैठक नोट्स")).toEqual({ बैठक: 1, नोट्स: 1 })
+
+    const stored = { postgres: 2 }
+    expect(resolveTermFreq(stored, "Postgres migration")).toBe(stored)
+  })
+
+  it("ranks a chunk written in a non-Latin script", () => {
+    const hindi = "बैठक नोट्स में टीम ने रिलीज़ की तारीख तय की"
+    const corpus: IndexedChunk[] = [
+      {
+        id: "hi",
+        noteId: "note-hi",
+        sourcePath: "/notes/hi.md",
+        headingPath: "बैठक",
+        chunkIndex: 0,
+        text: hindi,
+        termFreq: termFreq(hindi),
+        tokens: 10,
+      },
+      {
+        id: "en",
+        noteId: "note-en",
+        sourcePath: "/notes/en.md",
+        headingPath: "Release",
+        chunkIndex: 0,
+        text: "Release notes for the frontend polish",
+        termFreq: termFreq("Release notes for the frontend polish"),
+        tokens: 7,
+      },
+    ]
+
+    const results = bm25Score("रिलीज़ तारीख", corpus, 2)
+
+    expect(results.map((result) => result.id)).toEqual(["hi"])
   })
 
   it("chunks markdown with heading paths", () => {

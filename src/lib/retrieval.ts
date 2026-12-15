@@ -5,8 +5,8 @@ import { db } from "@/lib/db"
 import {
   bm25Score,
   type IndexedChunk,
+  resolveTermFreq,
   type ScoredChunk,
-  termFreq,
 } from "@/lib/notes"
 import { llmRerank, type ContextChunk } from "@/lib/llm"
 
@@ -42,7 +42,7 @@ async function loadCorpus(userId: string): Promise<IndexedChunk[]> {
     chunkIndex: c.chunkIndex,
     noteId: c.noteId,
     sourcePath: c.note.sourcePath,
-    termFreq: safeParse(c.termFreq, {}),
+    termFreq: resolveTermFreq(safeParse(c.termFreq, {}), c.text),
     tokens: c.tokens,
   }))
   rememberCorpus(userId, indexed)
