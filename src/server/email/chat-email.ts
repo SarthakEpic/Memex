@@ -20,7 +20,14 @@ export function parseEmailDisplayIntent(message: string): EmailDisplayIntent | n
   const lower = text.toLowerCase()
   const usesActiveReference = /\b(?:it|this|that|here|the email|the mail)\b/.test(lower)
 
-  if (/^(?:show|open|read|display|view)\s+(?:me\s+)?(?:it|this|that|here|the email|the mail)\b/i.test(text)) {
+  if (/^(?:show|open|read|display|view)\s+(?:me\s+)?(?:it|this|that|here)\b/i.test(text)) {
+    return { useActiveEmail: true }
+  }
+
+  // "Open the email" on its own points at the message already on screen, so the
+  // bare phrase must stand alone; a qualifier after it ("open the email from my
+  // bank") asks for a new lookup instead.
+  if (/^(?:show|open|read|display|view)\s+(?:me\s+)?(?:the\s+)?(?:email|mail|message)\s*[.!?]*$/i.test(text)) {
     return { useActiveEmail: true }
   }
 
@@ -37,7 +44,8 @@ export function parseEmailDisplayIntent(message: string): EmailDisplayIntent | n
     .replace(/\s+/g, " ")
     .trim()
 
-  return query ? { query, useActiveEmail: false } : usesActiveReference ? { useActiveEmail: true } : null
+  if (query && emailSearchTerms(query).length > 0) return { query, useActiveEmail: false }
+  return usesActiveReference ? { useActiveEmail: true } : null
 }
 
 export function rankInboxEmailMatch(query: string, email: Pick<ChatEmailRecord, "fromName" | "fromAddress" | "subject">): number {
@@ -51,6 +59,23 @@ export function rankInboxEmailMatch(query: string, email: Pick<ChatEmailRecord, 
 
   const terms = normalizedQuery.split(" ").filter((term) => term.length > 1)
   return terms.reduce((score, term) => score + (sender.includes(term) ? 10 : 0) + (subject.includes(term) ? 6 : 0), 0)
+}
+
+// Words that describe the request rather than the message being looked for.
+// Keeping them would make a phrase like "the email from my bank" search for
+// "my" as if it were part of the sender's name.
+const QUERY_STOP_WORDS = new Set([
+  "a", "an", "the", "my", "me", "our", "your", "please", "about", "regarding",
+  "email", "emails", "mail", "mails", "message", "messages", "from", "by",
+  "of", "to", "in", "on", "at", "for", "with", "that", "this", "and",
+  "it", "its", "here", "there",
+])
+
+export function emailSearchTerms(query: string, limit = 12): string[] {
+  const terms = normalize(query)
+    .split(" ")
+    .filter((term) => term.length > 1 && !QUERY_STOP_WORDS.has(term))
+  return Array.from(new Set(terms)).slice(0, limit)
 }
 
 export function formatInboxEmailForChat(email: ChatEmailRecord): string {
@@ -80,7 +105,8 @@ export function formatInboxEmailForChat(email: ChatEmailRecord): string {
 }
 
 function normalize(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  // Keep letters, digits, and combining marks so non-Latin names survive intact.
+  return value.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, " ").trim()
 }
 
 // Keep full email bodies visible to the user, but never replay them through
