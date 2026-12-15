@@ -4,6 +4,7 @@ import {
   emailNoteSourcePath,
   extractTitle,
   slugify,
+  uniqueNoteSourcePath,
 } from "./ingestion-utils"
 
 describe("ingestion helpers", () => {
@@ -23,6 +24,31 @@ describe("ingestion helpers", () => {
 
   it("never returns an empty slug", () => {
     expect(slugify("!!!")).toBe("untitled")
+  })
+})
+
+describe("note source path collisions", () => {
+  it("appends a content-derived suffix before the extension", () => {
+    expect(uniqueNoteSourcePath("/notes/untitled.md", "0123456789abcdef")).toBe(
+      "/notes/untitled-0123456789.md"
+    )
+  })
+
+  it("gives different content different paths", () => {
+    const first = uniqueNoteSourcePath("/notes/untitled.md", "aaaaaaaaaaaaaaaa")
+    const second = uniqueNoteSourcePath("/notes/untitled.md", "bbbbbbbbbbbbbbbb")
+
+    expect(first).not.toBe(second)
+  })
+
+  it("stays deterministic so re-ingesting the same content finds its note", () => {
+    expect(uniqueNoteSourcePath("/notes/untitled.md", "0123456789abcdef")).toBe(
+      uniqueNoteSourcePath("/notes/untitled.md", "0123456789abcdef")
+    )
+  })
+
+  it("falls back to a readable suffix when the hash has no letters", () => {
+    expect(uniqueNoteSourcePath("/notes/untitled.md", "!!!")).toBe("/notes/untitled-note.md")
   })
 })
 

@@ -7,7 +7,7 @@ import {
 } from "@/lib/notes"
 import { invalidateCorpusCache } from "@/lib/retrieval"
 import { extractDecisions } from "@/lib/llm"
-import { extractTitle, slugify } from "./ingestion-utils"
+import { extractTitle, slugify, uniqueNoteSourcePath } from "./ingestion-utils"
 
 export interface IngestNoteInput {
   userId: string
@@ -31,13 +31,23 @@ export interface IngestNoteResult {
 
 export async function ingestNote(input: IngestNoteInput): Promise<IngestNoteResult> {
   const noteTitle = input.title?.trim() || extractTitle(input.content)
-  const sourcePath = input.sourcePath || `/notes/${slugify(noteTitle)}.md`
   const hash = await contentHash(input.content)
   const skipIfUnchanged = input.skipIfUnchanged ?? true
+  const explicitSourcePath = input.sourcePath?.trim()
 
-  const existing = await db.note.findUnique({
+  // Callers that supply a source path (file imports, email conversion) own
+  // its overwrite behavior. A path derived from the title must not replace a
+  // different note that happens to share the same slug.
+  let sourcePath = explicitSourcePath || `/notes/${slugify(noteTitle)}.md`
+  let existing = await db.note.findUnique({
     where: { userId_sourcePath: { userId: input.userId, sourcePath } },
   })
+  if (!explicitSourcePath && existing && existing.contentHash !== hash) {
+    sourcePath = uniqueNoteSourcePath(sourcePath, hash)
+    existing = await db.note.findUnique({
+      where: { userId_sourcePath: { userId: input.userId, sourcePath } },
+    })
+  }
   if (existing && existing.contentHash === hash && skipIfUnchanged) {
     return {
       id: existing.id,

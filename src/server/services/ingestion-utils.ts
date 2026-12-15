@@ -4,6 +4,17 @@ export function extractTitle(markdown: string): string {
   return markdown.trim().split("\n")[0]?.slice(0, 60) || "Untitled"
 }
 
+// A title slug is not unique: "Q1/Q2 plan" and "Q1 Q2 plan" share one, and
+// titles without ASCII letters all slugify to "untitled". When a different
+// note already owns the path, append the content hash so new content gets its
+// own note instead of replacing the existing one. Re-ingesting the same
+// content resolves to the same path.
+export function uniqueNoteSourcePath(basePath: string, contentHash: string): string {
+  const suffix = contentHash.replace(/[^a-z0-9]/g, "").slice(0, 10) || "note"
+  const stem = basePath.endsWith(".md") ? basePath.slice(0, -3) : basePath
+  return `${stem}-${suffix}.md`
+}
+
 export function slugify(value: string): string {
   const slug = value
     .toLowerCase()
