@@ -12,6 +12,7 @@ import {
   type AIErrorCode,
   type ChatMessage,
 } from "./ai-client"
+import { extractJsonArray, extractJsonObject } from "./json-extract"
 import { selectRelevantText } from "./relevant-text"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -358,14 +359,7 @@ export async function analyzeEmail(
 
   if (!result.ok) return null
 
-  try {
-    const raw = result.content
-    const match = raw.match(/\{[\s\S]*\}/)
-    if (!match) return null
-    return JSON.parse(match[0]) as EmailAnalysis
-  } catch {
-    return null
-  }
+  return extractJsonObject<EmailAnalysis>(result.content)
 }
 
 // Preserve both the opening request and closing conditions of a long email
@@ -446,18 +440,11 @@ JSON scores:`
 
   if (!result.ok) return chunks
 
-  try {
-    const raw = result.content
-    const match = raw.match(/\[[\s\S]*\]/)
-    if (!match) return chunks
-    const scores = JSON.parse(match[0]) as number[]
-    if (!Array.isArray(scores) || scores.length !== chunks.length) return chunks
-    return chunks
-      .map((c, i) => ({ ...c, score: c.score * 0.4 + (scores[i] ?? 0) * 2 }))
-      .sort((a, b) => b.score - a.score)
-  } catch {
-    return chunks
-  }
+  const scores = extractJsonArray<number>(result.content)
+  if (!scores || scores.length !== chunks.length) return chunks
+  return chunks
+    .map((c, i) => ({ ...c, score: c.score * 0.4 + (scores[i] ?? 0) * 2 }))
+    .sort((a, b) => b.score - a.score)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -517,16 +504,9 @@ export async function extractDecisions(
 
   if (!result.ok) return []
 
-  try {
-    const raw = result.content
-    const match = raw.match(/\{[\s\S]*\}/)
-    if (!match) return []
-    const parsed = JSON.parse(match[0]) as { decisions?: ExtractedDecision[] }
-    if (!parsed.decisions || !Array.isArray(parsed.decisions)) return []
-    return parsed.decisions.filter((d) => d && d.title && d.rationale)
-  } catch {
-    return []
-  }
+  const parsed = extractJsonObject<{ decisions?: ExtractedDecision[] }>(result.content)
+  if (!parsed?.decisions || !Array.isArray(parsed.decisions)) return []
+  return parsed.decisions.filter((d) => d && d.title && d.rationale)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -606,25 +586,18 @@ JSON:`
 
   if (!result.ok) return null
 
-  try {
-    const raw = result.content
-    const match = raw.match(/\{[\s\S]*\}/)
-    if (!match) return null
-    const parsed = JSON.parse(match[0]) as EmailDraftResult
-    if (!parsed.recipient || !parsed.subject || !parsed.bodyMarkdown) return null
-    // Sanitize: strip any leaked preamble patterns from the body
-    let body = parsed.bodyMarkdown.trim()
-    body = body.replace(/^(here'?s?\s+(?:your|the)\s+email[^:]*:\s*)/i, "")
-    body = body.replace(/^(i'?ve\s+drafted[^:]*:\s*)/i, "")
-    body = body.replace(/^(draft\s+email[^:]*:\s*)/i, "")
-    return {
-      recipient: parsed.recipient.trim(),
-      subject: parsed.subject.trim().replace(/^["']|["']$/g, ""),
-      bodyMarkdown: body,
-      rationale: (parsed.rationale || "Drafted based on your instruction.").trim(),
-    }
-  } catch {
-    return null
+  const parsed = extractJsonObject<EmailDraftResult>(result.content)
+  if (!parsed || !parsed.recipient || !parsed.subject || !parsed.bodyMarkdown) return null
+  // Sanitize: strip any leaked preamble patterns from the body
+  let body = parsed.bodyMarkdown.trim()
+  body = body.replace(/^(here'?s?\s+(?:your|the)\s+email[^:]*:\s*)/i, "")
+  body = body.replace(/^(i'?ve\s+drafted[^:]*:\s*)/i, "")
+  body = body.replace(/^(draft\s+email[^:]*:\s*)/i, "")
+  return {
+    recipient: parsed.recipient.trim(),
+    subject: parsed.subject.trim().replace(/^["']|["']$/g, ""),
+    bodyMarkdown: body,
+    rationale: (parsed.rationale || "Drafted based on your instruction.").trim(),
   }
 }
 
@@ -664,23 +637,16 @@ JSON:`,
 
   if (!result.ok) return null
 
-  try {
-    const raw = result.content
-    const match = raw.match(/\{[\s\S]*\}/)
-    if (!match) return null
-    const parsed = JSON.parse(match[0]) as EmailDraftResult
-    if (!parsed.recipient || !parsed.subject || !parsed.bodyMarkdown) return null
-    let body = parsed.bodyMarkdown.trim()
-    body = body.replace(/^(here'?s?\s+(?:your|the)\s+email[^:]*:\s*)/i, "")
-    body = body.replace(/^(i'?ve\s+drafted[^:]*:\s*)/i, "")
-    return {
-      recipient: parsed.recipient.trim(),
-      subject: parsed.subject.trim().replace(/^["']|["']$/g, ""),
-      bodyMarkdown: body,
-      rationale: (parsed.rationale || "Regenerated based on your feedback.").trim(),
-    }
-  } catch {
-    return null
+  const parsed = extractJsonObject<EmailDraftResult>(result.content)
+  if (!parsed || !parsed.recipient || !parsed.subject || !parsed.bodyMarkdown) return null
+  let body = parsed.bodyMarkdown.trim()
+  body = body.replace(/^(here'?s?\s+(?:your|the)\s+email[^:]*:\s*)/i, "")
+  body = body.replace(/^(i'?ve\s+drafted[^:]*:\s*)/i, "")
+  return {
+    recipient: parsed.recipient.trim(),
+    subject: parsed.subject.trim().replace(/^["']|["']$/g, ""),
+    bodyMarkdown: body,
+    rationale: (parsed.rationale || "Regenerated based on your feedback.").trim(),
   }
 }
 

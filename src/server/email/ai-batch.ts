@@ -1,4 +1,5 @@
 import { chatComplete, type AIErrorCode } from "@/lib/ai-client"
+import { extractJsonArray } from "@/lib/json-extract"
 
 export type InboxMetadataTriage = {
   id: string
@@ -119,14 +120,7 @@ function parseContentItems(content: string): InboxContentAnalysis[] {
 }
 
 function parseArray(content: string): unknown[] {
-  const match = content.match(/\[[\s\S]*\]/)
-  if (!match) return []
-  try {
-    const parsed = JSON.parse(match[0])
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+  return extractJsonArray(content) ?? []
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
