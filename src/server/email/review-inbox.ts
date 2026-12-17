@@ -23,6 +23,21 @@ const EXHAUSTIVE_HEADER_LIMIT = 500
 
 const STOP_WORDS = new Set(["the", "a", "an", "my", "mail", "email", "emails", "inbox", "check", "show", "tell", "me", "about", "with", "that", "this", "from", "for", "and", "any", "are", "what", "have", "got"])
 
+// Questions can be written in any script. An ASCII-only pattern left a
+// non-Latin question with no search terms, so ranking and body search silently
+// fell back to recency and the email the user asked about was never read.
+const TERM_PATTERN = /[\p{L}\p{N}\p{M}@.]{3,}/gu
+
+function questionTerms(question: string): string[] {
+  return (
+    question
+      .normalize("NFC")
+      .toLowerCase()
+      .match(TERM_PATTERN)
+      ?.filter((term) => !STOP_WORDS.has(term)) ?? []
+  )
+}
+
 export function isInboxReviewQuestion(message: string): boolean {
   const text = message.toLowerCase()
   if (/\b(?:draft|compose|write|send|respond|reply)\b/.test(text)) return false
@@ -31,12 +46,12 @@ export function isInboxReviewQuestion(message: string): boolean {
 }
 
 export function rankInboxCandidates(question: string, emails: InboxMetadata[], limit = 3): InboxMetadata[] {
-  const terms = question.toLowerCase().match(/[a-z0-9@.]{3,}/g)?.filter((term) => !STOP_WORDS.has(term)) ?? []
+  const terms = questionTerms(question)
   const now = Date.now()
 
   return emails
     .map((email) => {
-      const haystack = `${email.fromName} ${email.fromAddress} ${email.subject} ${email.summary}`.toLowerCase()
+      const haystack = `${email.fromName} ${email.fromAddress} ${email.subject} ${email.summary}`.normalize("NFC").toLowerCase()
       const categoryScore = email.category === "urgent" ? 70 : email.category === "important" ? 50 : email.category === "newsletter" ? -35 : 0
       const termScore = terms.reduce((score, term) => score + (haystack.includes(term) ? 18 : 0), 0)
       const recencyHours = Math.max(0, (now - email.receivedAt.getTime()) / 3_600_000)
@@ -150,7 +165,7 @@ async function loadReviewMetadata(userId: string, question: string, limit: numbe
     isStarred: true,
     receivedAt: true,
   } as const
-  const terms = question.toLowerCase().match(/[a-z0-9@.]{3,}/g)?.filter((term) => !STOP_WORDS.has(term)).slice(0, 6) ?? []
+  const terms = questionTerms(question).slice(0, 6)
   const recent = await db.inboxEmail.findMany({
     where: { userId, isArchived: false },
     select,
