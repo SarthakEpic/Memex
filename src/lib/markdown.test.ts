@@ -78,4 +78,29 @@ describe("markdownToHtml", () => {
     expect(html).toContain("<strong>bold</strong>")
     expect(html).toContain("<em>italic</em>")
   })
+
+  it("leaves underscores inside words and identifiers alone", () => {
+    const html = markdownToHtml(
+      "Attach report_final_v2.pdf, set the API_KEY value, and keep user_id stable."
+    )
+
+    expect(html).toContain("report_final_v2.pdf")
+    expect(html).toContain("API_KEY")
+    expect(html).toContain("user_id")
+    expect(html).not.toContain("<em>")
+  })
+
+  it("leaves underscores inside non-Latin words alone", () => {
+    const html = markdownToHtml("Файл: отчёт_за_квартал.pdf")
+
+    expect(html).toContain("отчёт_за_квартал.pdf")
+    expect(html).not.toContain("<em>")
+  })
+
+  it("applies underscore emphasis at word boundaries and around punctuation", () => {
+    const html = markdownToHtml("Please read (_draft_) before __approval__.")
+
+    expect(html).toContain("(<em>draft</em>)")
+    expect(html).toContain("<strong>approval</strong>")
+  })
 })

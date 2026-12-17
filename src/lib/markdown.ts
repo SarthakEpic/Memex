@@ -30,10 +30,12 @@ export function markdownToHtml(md: string): string {
     text
       // bold
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+      .replace(/(?<![\p{L}\p{N}\p{M}_])__([^_\n]+)__(?![\p{L}\p{N}\p{M}_])/gu, "<strong>$1</strong>")
       // italic
       .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-      .replace(/_([^_]+)_/g, "<em>$1</em>")
+      // An underscore inside a word is part of a name, not emphasis, so
+      // "report_final_v2.pdf" keeps its underscores.
+      .replace(/(?<![\p{L}\p{N}\p{M}_])_([^_\n]+)_(?![\p{L}\p{N}\p{M}_])/gu, "<em>$1</em>")
 
   const inline = (s: string): string => {
     // Code spans and links render first and are parked behind placeholders, so
