@@ -24,6 +24,31 @@ describe("subject thread keys", () => {
     expect(threadKeyFromSubject("Проект")).toBe("проект")
     expect(threadKeyFromSubject("Проект")).not.toBe(threadKeyFromSubject("Счёт"))
   })
+
+  it("strips reply and forward markers from localized mail clients", () => {
+    expect(threadKeyFromSubject("AW: Projekt")).toBe("projekt")
+    expect(threadKeyFromSubject("WG: Projekt")).toBe("projekt")
+    expect(threadKeyFromSubject("SV: Projekt")).toBe("projekt")
+    expect(threadKeyFromSubject("Odp: Projekt")).toBe("projekt")
+    expect(threadKeyFromSubject("TR: Projet")).toBe("projet")
+    expect(threadKeyFromSubject("Ответ: Проект")).toBe("проект")
+    expect(threadKeyFromSubject("ΣΧΕΤ: Έργο")).toBe("έργο")
+    expect(threadKeyFromSubject("返信: 件名")).toBe("件名")
+    expect(threadKeyFromSubject("回复: 项目")).toBe("项目")
+    expect(threadKeyFromSubject("回复：项目")).toBe("项目")
+    expect(threadKeyFromSubject("답장: 제목")).toBe("제목")
+  })
+
+  it("chains a localized marker with an English one", () => {
+    expect(threadKeyFromSubject("AW: Re: Projekt")).toBe(threadKeyFromSubject("Projekt"))
+    expect(threadKeyFromSubject("Fwd: 回复: 项目")).toBe(threadKeyFromSubject("项目"))
+  })
+
+  it("leaves ordinary words that start like a marker alone", () => {
+    expect(threadKeyFromSubject("Response: draft")).toBe("responsedraft")
+    expect(threadKeyFromSubject("Reasonable: plan")).toBe("reasonableplan")
+    expect(threadKeyFromSubject("Invoice: December")).toBe("invoicedecember")
+  })
 })
 
 describe("thread keys for stored inbox rows", () => {
