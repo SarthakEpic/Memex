@@ -121,10 +121,13 @@ function parseBlocks(md: string): Block[] {
   return blocks
 }
 
-function parseInline(text: string): Inline[] {
+export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
+  // An underscore inside a word is part of a name or identifier, so
+  // "report_final_v2.pdf" keeps its underscores instead of turning "final"
+  // into italics. Only a delimiter at a word boundary starts emphasis.
   const re =
-    /(\[\^[a-z0-9]+\]|\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|_[^_\n]+_|\[[^\]]+\]\([^)]+\))/gi
+    /(\[\^[a-z0-9]+\]|\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|(?<![\p{L}\p{N}\p{M}_])_[^_\n]+_(?![\p{L}\p{N}\p{M}_])|\[[^\]]+\]\([^)]+\))/giu
   let last = 0
   let m: RegExpExecArray | null
   while ((m = re.exec(text)) !== null) {
