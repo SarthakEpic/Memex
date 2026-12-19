@@ -9,6 +9,7 @@ import {
   syncOAuthInbox,
 } from "@/server/email/oauth-inbox"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
+import { threadKeyFromSubject } from "@/server/email/threads"
 import { rateLimit } from "@/server/security/rate-limit"
 import { refreshInboxSchema, validationError } from "@/server/validation/api"
 import type { EmailAccount } from "@prisma/client"
@@ -245,6 +246,7 @@ async function syncRealImap(
         const body = extractPlainText(message.source?.toString("utf-8") || "")
         if (body.trim().length < 10) continue
 
+        const subject = message.envelope.subject || "(no subject)"
         const email = await db.inboxEmail.create({
           data: {
             userId: account.userId,
@@ -252,7 +254,7 @@ async function syncRealImap(
             fromAddress,
             fromName,
             toAddress: account.emailAddress,
-            subject: message.envelope.subject || "(no subject)",
+            subject,
             body: body.slice(0, 200_000),
             category: "normal",
             action: "review",
@@ -260,10 +262,7 @@ async function syncRealImap(
             keyPoints: "[]",
             suggestedReply: "",
             analyzed: false,
-            threadId: (message.envelope.subject || "")
-              .toLowerCase()
-              .replace(/[^a-z0-9]/g, "")
-              .slice(0, 40),
+            threadId: threadKeyFromSubject(subject),
             providerMessageId,
             receivedAt: message.envelope.date ? new Date(message.envelope.date) : new Date(),
           },

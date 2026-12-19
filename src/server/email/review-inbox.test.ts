@@ -45,4 +45,41 @@ describe("review inbox question and candidate ranking", () => {
     expect(ranked.length).toBe(2)
     expect(ranked[0].id).toBe("2")
   })
+
+  it("matches a question written in another script instead of falling back to recency", () => {
+    const emails = [
+      {
+        id: "recent",
+        fromAddress: "noreply@example.com",
+        fromName: "Memex",
+        subject: "Обновление профиля",
+        category: "normal",
+        summary: "Ваш профиль обновлён",
+        analyzed: true,
+        analysisState: "analyzed",
+        triageScore: 10,
+        isRead: false,
+        isStarred: false,
+        receivedAt: new Date("2020-01-02T09:00:00.000Z"),
+      },
+      {
+        id: "contract",
+        fromAddress: "legal@example.com",
+        fromName: "Юридический отдел",
+        subject: "Договор на подпись",
+        category: "normal",
+        summary: "Просим подписать договор до пятницы",
+        analyzed: true,
+        analysisState: "analyzed",
+        triageScore: 0,
+        isRead: true,
+        isStarred: false,
+        receivedAt: new Date("2020-01-01T09:00:00.000Z"),
+      },
+    ]
+
+    const ranked = rankInboxCandidates("Найди договор на подпись", emails, 2)
+
+    expect(ranked[0].id).toBe("contract")
+  })
 })

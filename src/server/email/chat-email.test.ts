@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { compactChatHistoryContent, formatInboxEmailForChat, parseEmailDisplayIntent, rankInboxEmailMatch } from "./chat-email"
+import { compactChatHistoryContent, emailSearchTerms, formatInboxEmailForChat, parseEmailDisplayIntent, rankInboxEmailMatch } from "./chat-email"
 
 describe("chat email selection", () => {
   it("extracts a sender from a request to open an email", () => {
@@ -7,6 +7,12 @@ describe("chat email selection", () => {
       query: "Paras Plays",
       useActiveEmail: false,
     })
+  })
+
+  it("treats a bare request to open the email as the message on screen", () => {
+    expect(parseEmailDisplayIntent("open the email")).toEqual({ useActiveEmail: true })
+    expect(parseEmailDisplayIntent("show me the email.")).toEqual({ useActiveEmail: true })
+    expect(parseEmailDisplayIntent("open the email about it")).toEqual({ useActiveEmail: true })
   })
 
   it("keeps the active email for natural follow-up requests", () => {
@@ -21,6 +27,33 @@ describe("chat email selection", () => {
       subject: "Catch up",
     })
     expect(score).toBeGreaterThan(90)
+  })
+
+  it("drops request words so a possessive sender still matches", () => {
+    const intent = parseEmailDisplayIntent("open the email from my bank")
+    expect(intent).toEqual({ query: "my bank", useActiveEmail: false })
+    expect(emailSearchTerms(intent!.query!)).toEqual(["bank"])
+
+    const score = rankInboxEmailMatch(intent!.query!, {
+      fromName: "First National Bank",
+      fromAddress: "statements@fnb.example",
+      subject: "Your monthly statement",
+    })
+    expect(score).toBeGreaterThan(0)
+  })
+
+  it("keeps a sender name written in another script", () => {
+    expect(emailSearchTerms("परास")).toEqual(["परास"])
+    expect(rankInboxEmailMatch("परास", {
+      fromName: "परास शर्मा",
+      fromAddress: "paras@example.com",
+      subject: "सप्ताहांत योजना",
+    })).toBe(100)
+  })
+
+  it("ignores words that describe the request itself", () => {
+    expect(emailSearchTerms("the email about the invoice please")).toEqual(["invoice"])
+    expect(emailSearchTerms("from")).toEqual([])
   })
 
   it("formats the selected email as readable chat content", () => {

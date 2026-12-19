@@ -419,11 +419,15 @@ function EmailDetailPanel({ id }: { id: string }) {
   const handleResend = async () => {
     setResending(true)
     try {
-      const d = await apiRequest<{ delivered?: boolean; message?: string }>(
-        `/api/emails/${id}/resend`,
-        { method: "POST" }
-      )
-      if (d.delivered) {
+      const d = await apiRequest<{
+        delivered?: boolean
+        status?: string
+        requiresVerification?: boolean
+        message?: string
+      }>(`/api/emails/${id}/resend`, { method: "POST" })
+      if (d.status === "pending_verification") {
+        toast.info("Draft restored for review", { description: d.message })
+      } else if (d.delivered) {
         toast.success(d.message || "Email sent")
       } else {
         toast.info("Email remains local", {
@@ -579,7 +583,7 @@ function EmailDetailPanel({ id }: { id: string }) {
           {(e.status === "failed" || e.status === "cancelled" || e.status === "saved") && (
             <Button size="sm" variant="outline" onClick={handleResend} disabled={resending}>
               {resending ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <RotateCw className="h-3.5 w-3.5 mr-1" />}
-              Resend
+              {e.status === "cancelled" && !e.verified ? "Reopen" : "Resend"}
             </Button>
           )}
           {(e.status === "pending_verification" || e.status === "scheduled" || e.status === "queued") && (

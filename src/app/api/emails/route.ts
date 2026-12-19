@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
-import { createEmail, executeSend, verifyEmail } from "@/lib/email"
+import { createEmail, resendEmail, verifyEmail } from "@/lib/email"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
 import { rateLimit } from "@/server/security/rate-limit"
 import {
@@ -121,14 +121,18 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json(result)
     }
     case "resend": {
-      // Retry sending a failed email
-      const email = await db.email.findFirst({ where: { id, userId: auth.user.id } })
-      if (!email) return NextResponse.json({ error: "Not found" }, { status: 404 })
-      if (!["failed", "saved"].includes(email.status)) {
-        return NextResponse.json({ error: "Only failed or locally saved emails can be retried." }, { status: 409 })
+      // Retry a failed, locally saved, or cancelled email
+      const outcome = await resendEmail(id, auth.user.id)
+      if (outcome.kind === "not_found") {
+        return NextResponse.json({ error: "Not found" }, { status: 404 })
       }
-      const result = await executeSend(id, auth.user.id)
-      return NextResponse.json(result)
+      if (outcome.kind === "ineligible") {
+        return NextResponse.json({ error: outcome.error }, { status: 409 })
+      }
+      if (outcome.kind === "restored") {
+        return NextResponse.json({ ok: true, status: "pending_verification" })
+      }
+      return NextResponse.json(outcome.result)
     }
     case "cancel": {
       // Cancel a pending/scheduled email

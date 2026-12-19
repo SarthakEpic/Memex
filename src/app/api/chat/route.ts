@@ -15,6 +15,7 @@ import { formatInboxChatAnswer, parseInboxChatQuery } from "@/server/email/inbox
 import { isInboxReviewQuestion, reviewInboxQuestion } from "@/server/email/review-inbox"
 import {
   compactChatHistoryContent,
+  emailSearchTerms,
   formatInboxEmailForChat,
   parseEmailDisplayIntent,
   rankInboxEmailMatch,
@@ -512,22 +513,45 @@ function generateFallbackAnswer(question: string, chunks: ContextChunk[]): strin
 }
 
 async function findInboxEmailForChat(userId: string, query: string) {
-  const terms = query.toLowerCase().match(/[a-z0-9@.]{2,}/g)?.slice(0, 12) ?? []
+  const terms = emailSearchTerms(query)
   if (!terms.length) return null
-  const candidates = await db.inboxEmail.findMany({
-    where: { userId, isArchived: false, AND: terms.map((term) => ({
-      OR: [{ fromName: { contains: term } }, { fromAddress: { contains: term } }, { subject: { contains: term } }],
-    })) },
-    select: { id: true, fromName: true, fromAddress: true, subject: true, receivedAt: true },
-    orderBy: { receivedAt: "desc" },
-    take: 30,
-  })
+
+  const select = { id: true, fromName: true, fromAddress: true, subject: true, receivedAt: true } as const
+  const load = (scope: "all" | "any") =>
+    db.inboxEmail.findMany({
+      where: {
+        userId,
+        isArchived: false,
+        ...(scope === "all"
+          ? { AND: terms.map(termFilter) }
+          : { OR: terms.map(termFilter) }),
+      },
+      select,
+      orderBy: { receivedAt: "desc" },
+      take: 30,
+    })
+
+  // Prefer messages that mention every remaining term, then accept a partial
+  // match so an extra descriptive word does not hide the message.
+  const exact = await load("all")
+  const candidates = exact.length > 0 ? exact : await load("any")
   const match = candidates
     .map((email) => ({ email, score: rankInboxEmailMatch(query, email) }))
     .filter(({ score }) => score > 0)
     .sort((a, b) => b.score - a.score || b.email.receivedAt.getTime() - a.email.receivedAt.getTime())[0]
   return match ? db.inboxEmail.findFirst({ where: { id: match.email.id, userId, isArchived: false } }) : null
 }
+
+function termFilter(term: string) {
+  return {
+    OR: [
+      { fromName: { contains: term } },
+      { fromAddress: { contains: term } },
+      { subject: { contains: term } },
+    ],
+  }
+}
+
 function safeParseEmailDraft(value: string): EmailDraftPayload | null {
   try {
     const parsed = JSON.parse(value) as Partial<EmailDraftPayload>

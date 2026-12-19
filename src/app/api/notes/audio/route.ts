@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { ingestNote } from "@/server/services/ingestion"
+import { slugify } from "@/server/services/ingestion-utils"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
 import { rateLimit } from "@/server/security/rate-limit"
 import { chatComplete, transcribeAudio } from "@/lib/ai-client"
@@ -133,13 +134,4 @@ Return ONLY the Markdown note, no explanations.`
       result.decisionsExtracted > 0 ? `, ${result.decisionsExtracted} decisions` : ""
     }.`,
   })
-}
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60)
 }

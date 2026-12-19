@@ -13,8 +13,10 @@ function safeLinkHref(value: string): string | null {
   }
 }
 
+// Hrefs arrive already HTML-escaped by the inline pass; only quotes can still
+// break out of the attribute.
 function escapeAttribute(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
+  return value.replace(/"/g, "&quot;").replace(/'/g, "&#39;")
 }
 
 export function markdownToHtml(md: string): string {
@@ -24,28 +26,44 @@ export function markdownToHtml(md: string): string {
   let inCode = false
   let codeBuf: string[] = []
 
-  const inline = (s: string): string => {
-    return s
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      // code spans
-      .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-muted text-sm">$1</code>')
+  const emphasize = (text: string): string =>
+    text
       // bold
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+      .replace(/(?<![\p{L}\p{N}\p{M}_])__([^_\n]+)__(?![\p{L}\p{N}\p{M}_])/gu, "<strong>$1</strong>")
       // italic
       .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-      .replace(/_([^_]+)_/g, "<em>$1</em>")
-      // links
-      .replace(
-        /\[([^\]]+)\]\(([^)]+)\)/g,
-        (_match, label: string, href: string) => {
-          const safeHref = safeLinkHref(href)
-          if (!safeHref) return label
-          return `<a href="${escapeAttribute(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-2">${label}</a>`
-        }
+      // An underscore inside a word is part of a name, not emphasis, so
+      // "report_final_v2.pdf" keeps its underscores.
+      .replace(/(?<![\p{L}\p{N}\p{M}_])_([^_\n]+)_(?![\p{L}\p{N}\p{M}_])/gu, "<em>$1</em>")
+
+  const inline = (s: string): string => {
+    // Code spans and links render first and are parked behind placeholders, so
+    // emphasis rules cannot rewrite underscores or asterisks inside a URL or a
+    // code sample.
+    const parked: string[] = []
+    const park = (html: string): string => `\u0000${parked.push(html) - 1}\u0000`
+    const unpark = (text: string): string =>
+      text.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => parked[Number(index)])
+
+    let text = s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+    // code spans
+    text = text.replace(/`([^`]+)`/g, (_match, code: string) =>
+      park(`<code class="px-1 py-0.5 rounded bg-muted text-sm">${code}</code>`)
+    )
+
+    // links
+    text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, href: string) => {
+      const safeHref = safeLinkHref(href)
+      const content = unpark(emphasize(label))
+      if (!safeHref) return park(content)
+      return park(
+        `<a href="${escapeAttribute(safeHref)}" target="_blank" rel="noopener noreferrer" class="text-primary underline underline-offset-2">${content}</a>`
       )
+    })
+
+    return unpark(emphasize(text))
   }
 
   for (let i = 0; i < lines.length; i++) {

@@ -13,11 +13,15 @@ export function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(text.trim().length / 4))
 }
 
-// Tokenize for BM25: lowercase, strip punctuation, split on whitespace.
+// Tokenize for BM25: lowercase, keep letters and digits from every script,
+// split on everything else. Limiting terms to ASCII turned notes written in
+// Devanagari, Cyrillic, Arabic, or Greek into an empty term list, so those
+// notes could never be retrieved.
 export function tokenize(text: string): string[] {
   return text
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")
     .split(/\s+/)
     .filter((t) => t.length > 1)
 }
@@ -28,6 +32,16 @@ export function termFreq(text: string): Record<string, number> {
   const map: Record<string, number> = {}
   for (const t of tokens) map[t] = (map[t] ?? 0) + 1
   return map
+}
+
+// Chunks stored before terms were kept for every script hold an empty term map
+// when their text is not Latin. Rebuild those maps from the stored text so
+// older notes become searchable without a reingest.
+export function resolveTermFreq(
+  stored: Record<string, number>,
+  text: string
+): Record<string, number> {
+  return Object.keys(stored).length > 0 ? stored : termFreq(text)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

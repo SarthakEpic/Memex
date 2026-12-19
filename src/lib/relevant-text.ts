@@ -1,5 +1,9 @@
 const CRITICAL_PATTERN = /\b(?:urgent|asap|deadline|due|before|after|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|today|tomorrow|amount|invoice|payment|security|password|verify|approve|reply|respond|confirm|meeting|interview|legal|contract|attachment)\b/i
 const STOP_WORDS = new Set(["the", "and", "for", "that", "this", "with", "from", "your", "email", "mail", "reply", "please", "about"])
+// Question terms can be written in any script. An ASCII-only pattern left
+// non-Latin questions with no terms, so the passage that answered them could be
+// dropped from a long email before the model saw it.
+const TERM_PATTERN = /[\p{L}\p{N}\p{M}@.]{3,}/gu
 
 export type RelevantTextSelection = {
   text: string
@@ -15,7 +19,12 @@ export function selectRelevantText(source: string, query: string, maxChars = 4_8
     return { text: normalized, originalChars: normalized.length, selectedChars: normalized.length, omitted: false, selectedSegments: normalized ? 1 : 0 }
   }
 
-  const terms = query.toLowerCase().match(/[a-z0-9@.]{3,}/g)?.filter((term) => !STOP_WORDS.has(term)) ?? []
+  const terms =
+    query
+      .normalize("NFC")
+      .toLowerCase()
+      .match(TERM_PATTERN)
+      ?.filter((term) => !STOP_WORDS.has(term)) ?? []
   const windowChars = Math.max(160, Math.min(900, Math.floor((maxChars - 60) / 2)))
   const rawSegments = normalized.split(/\n{2,}|(?<=[.!?])\s+(?=[A-Z0-9])/).map((text) => text.trim()).filter(Boolean)
   const segments = rawSegments.flatMap((segment) => {
@@ -27,7 +36,7 @@ export function selectRelevantText(source: string, query: string, maxChars = 4_8
     return windows
   }).map((text, index, all) => ({ text, index, total: all.length }))
   const scored = segments.map((segment) => {
-    const lower = segment.text.toLowerCase()
+    const lower = segment.text.normalize("NFC").toLowerCase()
     const termScore = terms.reduce((score, term) => score + (lower.includes(term) ? 12 : 0), 0)
     const boundaryScore = segment.index === 0 || segment.index === segment.total - 1 ? 10 : 0
     const criticalScore = CRITICAL_PATTERN.test(segment.text) ? 18 : 0

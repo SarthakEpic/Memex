@@ -13,4 +13,18 @@ describe("selectRelevantText", () => {
   it("returns short text unchanged", () => {
     expect(selectRelevantText("Short message", "summary").text).toBe("Short message")
   })
+
+  it("keeps the matching passage when the question is not written in Latin script", () => {
+    const source = [
+      `Открывающий контекст. ${"Обычное обновление. ".repeat(60)}`,
+      "Совещание перенесено на пятницу.",
+      `${"Цитируемая история. ".repeat(60)}`,
+      "Заключительная заметка.",
+    ].join("\n\n")
+
+    const selected = selectRelevantText(source, "когда совещание", 600)
+
+    expect(selected.omitted).toBe(true)
+    expect(selected.text).toContain("Совещание перенесено")
+  })
 })

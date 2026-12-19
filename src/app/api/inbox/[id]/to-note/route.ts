@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
+import { contentHash } from "@/lib/notes"
+import { emailNoteBasePath, emailNoteSourcePath } from "@/server/services/ingestion-utils"
 import { ingestNote } from "@/server/services/ingestion"
 import { isAuthFailure, requireUser } from "@/server/auth/guard"
 
@@ -29,7 +31,21 @@ ${email.body}
 ---
 _Converted from inbox email by Memex_`
 
-  const sourcePath = `/notes/email/${slugify(email.subject)}.md`
+  const baseSourcePath = emailNoteBasePath(email.subject)
+  const [baseNote, hash] = await Promise.all([
+    db.note.findUnique({
+      where: { userId_sourcePath: { userId: auth.user.id, sourcePath: baseSourcePath } },
+      select: { contentHash: true },
+    }),
+    contentHash(content),
+  ])
+  const sourcePath = emailNoteSourcePath(
+    email.subject,
+    email.id,
+    baseNote?.contentHash ?? null,
+    hash
+  )
+
   const result = await ingestNote({
     userId: auth.user.id,
     title,
@@ -51,13 +67,4 @@ _Converted from inbox email by Memex_`
       ? "This email is already a note."
       : `Email converted to note → ${result.chunkCount} chunks${result.decisionsExtracted > 0 ? `, ${result.decisionsExtracted} decisions` : ""}.`,
   })
-}
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 60)
 }
